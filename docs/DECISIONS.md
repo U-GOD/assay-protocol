@@ -120,7 +120,14 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 
 ## D-018: Meter cap values
 
-- Status: Proposed, 2026-12-04. To be confirmed in M2.4 after the deployed-PoolManager equivalence run.
+- Status: Accepted provisionally by the maintainer, 2026-12-04. Not final until the Sepolia fork validation and the worst-case gas analysis (M2.4) are complete.
 - Context: `AssayRouterGasTest` (cold reads, one measured call per test) measured: small swap (2 steps) 134.8k plain versus 202.4k guarded (+67.6k); 43 steps and 40 crossings 1.373M versus 1.702M (+329k); 158 steps and no crossings 1.010M versus 1.799M (+789k). The meter alone costs about 34k for 2 steps and about 6.7k per additional step with cold reads; a crossing adds one `liquidityNet` read. In the G1 campaign, swaps on tick spacing 60 or more needed few steps; step counts in the thousands came only from tick spacing 1 to 10 combined with price moves across most of the tick range.
 - Decision (proposed): `maxSteps = 256` and `maxCrossings = 64`, passed to the `AssayRouter` constructor. 256 steps let a tick-spacing-1 swap move about 65,000 ticks. Worst-case meter cost is about 34k + 256 x 6.7k + 64 x 2.6k, roughly 1.9M gas, on top of the swap itself.
 - Consequences: Swaps above either cap are non-conforming and abort with `StepLimitExceeded` or `CrossingLimitExceeded`; nothing is recorded. Integrators should split such swaps. The values are constructor arguments, so a deployment can choose others without code changes.
+
+## D-019: Hook labels are first come, first served
+
+- Status: Accepted, 2026-12-04 (maintainer decision on Q-011).
+- Context: Any namer of a hook can claim any free label, including labels that resemble well-known projects.
+- Decision: No reservation mechanism. A label is not proof of affiliation or authenticity. A hook's identity is the full ENS name together with the registered hook address (the canonical check in `docs/IMPLEMENTATION_PLAN.md` section 2.6).
+- Consequences: Documentation, the SDK and any user interface must say that a label alone proves nothing, and must display the hook address and canonical-check result next to the name.
