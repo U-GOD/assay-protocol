@@ -23,7 +23,7 @@ Last updated: 2026-12-04 by Claude Code.
 | M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
 | M2.5 | Core integration tests | Claude Code | TESTED | 2026-12-04 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3) |
-| M2.6 | Phase 2 security review | Claude Code | IN REVIEW | 2026-12-04 | `docs/reviews/M2.6-security-review.md`: F-01 to F-04 fixed, F-05 mitigated (section 10, D-020 to D-022); fixes await a fresh review. Not REVIEWED |
+| M2.6 | Phase 2 security review | Claude Code | BLOCKED | 2026-12-04 | Remediation reviewed (`docs/reviews/M2.6-remediation-review.md`): F-01, F-03, F-04 resolved; F-05 mitigated; F-02 partial; new N-01 (High) needs a scope decision. Not REVIEWED |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
 | M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
 | M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
@@ -45,7 +45,7 @@ Last updated: 2026-12-04 by Claude Code.
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
-| B6 | M2.6 remediation (F-01 to F-05) implemented and tested; a fresh security review of the fixes is required | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | reviewer |
+| B6 | M2.6 remediation review finding N-01 (High): third-party liquidity frames honest custom-curve hooks in their own pools; needs a maintainer decision (documentation scope, non-slashable class, or a registry check), then a short re-review | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -74,6 +74,7 @@ Recorded results. Commands run from `contracts/`.
 | Date | Command | Result |
 |---|---|---|
 | 2026-12-04 | `forge build` | success (solc 0.8.26, via_ir) |
+| 2026-12-04 | `forge test` at `ce59c3c` plus remediation review tests | 311 of 311, 17 suites; deep: review fuzz (F-01 5,000, F-04 2,000, F-03 1,000), router invariant 5,000, vault invariants 1,000 x 100 |
 | 2026-12-04 | `forge test` after M2.6 remediation | 297 of 297, 15 suites; deep: router invariant 5,000 runs, vault invariants 1,000 x 100, F-01 fuzz 5,000 runs; 10 mutations each caught (review section 10) |
 | 2026-12-04 | `forge test` (default profile) | 46 passed, 0 failed: CurveMeterBoundsTest 11, CurveMeterDifferentialTest 35 (64 fuzz runs, 20 campaign batches of 25 cases, 3 negative controls, 11 deterministic cases) |
 | 2026-12-04 | `FOUNDRY_PROFILE=deep forge test --mt test_campaign_ -vv -j 4` | 20 passed, 0 failed; 100,000 cases in 21 min 11 s (see below) |
@@ -221,3 +222,11 @@ Template:
 - Tests: new `test/router/AssayRouterRemediation.t.sol` (20) and `test/fixtures/hooks/RebateHook.sol`; F-03 and F-05 tests in the vault and integration suites; M2.6 reproductions inverted. Full suite 297 of 297.
 - Remaining risk: F-05 front-running by independent reports (documented, private submission); hookData and hook per-pool state are the operator's responsibility (documented, not enforceable).
 - Blocked on: a fresh security review of the remediation (B6). Do not start M3.1 or any deployment work before it.
+
+### 2026-12-04, Claude Code (seventh entry: M2.6 remediation review)
+- Reviewed commit: `ce59c3c` (clean, equal to `origin/main`). Baseline `forge test` 297 of 297.
+- Files changed: `docs/reviews/M2.6-remediation-review.md` (new), `docs/reviews/M2.6-security-review.md` (section 11 appended; earlier sections unchanged), `contracts/test/review/M26RemediationReview.t.sol` (new, 14 tests), this file. No production contract changed.
+- Results: F-01, F-03, F-04 resolved; F-05 mitigated (N-02 Low: reporter field not authenticated); F-02 partially resolved. New N-01 (High): third-party liquidity frames honest custom-curve hooks even in their own pools, reproduced by `test_N01_thirdPartyLiquidityFramesCustomCurveHookInItsOwnPool`.
+- Process exception (P-01): remediation commits `bf44e13` to `5d4aa65` (12 commits) do not compile on their own, contrary to AGENTS.md section 14, and did not say so. `3084ca3` is the first coherent commit. History is pushed and is not rewritten.
+- Blocked on: maintainer decision for N-01 (B6). Do not start M3.1 or deployment work.
+- Next task for Claude Code after the decision: implement the chosen N-01 option with N-02 and I-01 wording, then a short re-review.
