@@ -54,7 +54,7 @@ Objectives (v1):
 4. ENSv2 identity, publication and explicit status for hooks, consumable by agents and clients.
 5. A repository other agents can continue from without the original conversations.
 
-Non-goals (v1): multi-hop slashing, custom-curve or aggregator hooks, native ETH pairs, fee-on-transfer or rebasing tokens, protection for non-Assay execution paths, upgradeable contracts, governance.
+Non-goals (v1): multi-hop slashing, native ETH pairs, fee-on-transfer or rebasing tokens, protection for non-Assay execution paths, upgradeable contracts, governance.
 
 ## 4. Architecture at a glance
 
