@@ -9,7 +9,9 @@ import {IAssayRegistry} from "../interfaces/IAssayRegistry.sol";
 ///         D-017). The operator of a hook is the one recorded by AssayRegistry at registration.
 ///
 ///         Lifecycle: Empty -> Bonded (bond, total >= MIN_BOND) -> Unbonding (beginUnbond) -> Empty (withdraw after
-///         UNBOND_DELAY). A violation recorded by the registry freezes the whole bond, bonded or unbonding. After
+///         UNBOND_DELAY). A bond counts toward `isBonded` until it becomes withdrawable: starting or cancelling
+///         unbonding changes neither guardability nor reportability, so an operator cannot dodge a pending report
+///         with them (M2.6 F-03). A violation recorded by the registry freezes the whole bond, bonded or unbonding. After
 ///         BOUNTY_DELAY anyone can settle it: BOUNTY_BPS of it is credited to the reporter, the rest is burned, and the
 ///         bond is reset. A frozen bond can never be withdrawn.
 ///
@@ -156,12 +158,22 @@ contract BondVault is IBondVault {
 
     /// @inheritdoc IBondVault
     function claim() external nonReentrant {
+        _claim(msg.sender);
+    }
+
+    /// @inheritdoc IBondVault
+    function claimTo(address to) external nonReentrant {
+        if (to == address(0)) revert InvalidAddress();
+        _claim(to);
+    }
+
+    function _claim(address to) private {
         uint256 amount = claimable[msg.sender];
         if (amount == 0) revert NothingToClaim();
         claimable[msg.sender] = 0;
         totalClaimable -= amount;
-        emit Claimed(msg.sender, amount);
-        _send(msg.sender, amount);
+        emit Claimed(msg.sender, to, amount);
+        _send(to, amount);
     }
 
     // ------------------------------------------------------------------
@@ -171,7 +183,9 @@ contract BondVault is IBondVault {
     /// @inheritdoc IBondVault
     function isBonded(address hook) external view returns (bool) {
         Bond storage b = _bonds[hook];
-        return b.amount >= MIN_BOND && b.unbondingAt == 0 && b.frozenAt == 0;
+        if (b.amount < MIN_BOND || b.frozenAt != 0) return false;
+        // Withdrawable exactly when `withdraw` would succeed (same boundary).
+        return b.unbondingAt == 0 || block.timestamp < uint256(b.unbondingAt) + UNBOND_DELAY;
     }
 
     /// @inheritdoc IBondVault
