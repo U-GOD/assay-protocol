@@ -33,8 +33,10 @@ import {MockBondVault} from "../utils/MockBondVault.sol";
 ///         - STEPS: one wide position; the swap walks MAX_STEPS cold words and crosses nothing.
 ///         - MIXED: one wide position plus 32 one-word-apart narrow positions (64 initialized ticks, each in its own
 ///           word); the swap crosses all 64 and uses exactly MAX_STEPS steps.
-///         - EDGE: like MIXED, but every initialized tick is the highest tick of its bitmap word, so the step that
-///           enters the word reads the cold word and crosses a cold tick in the same step (most expensive step).
+///         - EDGE: like MIXED, but every initialized tick is the lowest tick of its bitmap word. A step that ends on
+///           it is both a crossing and a word boundary, so every one of the MAX_STEPS steps reads a new cold word
+///           and MAX_CROSSINGS of them also read a cold tick: the meter reads 2 + MAX_STEPS + MAX_CROSSINGS cold
+///           slots, the most any swap within the caps can read (see docs/feasibility/G4-gas-and-caps.md).
 ///         The guarded swap is checked against the EIP-7825 per-transaction gas limit (2^24).
 contract AssayRouterWorstCaseGasTest is RouterTestBase {
     uint32 internal constant MAX_STEPS = 256; // D-018 (provisional)
@@ -100,8 +102,8 @@ contract AssayRouterWorstCaseGasTest is RouterTestBase {
         manager.initialize(edgePool, SQRT_PRICE_1_1);
         modifyLiquidityRouter.modifyLiquidity(edgePool, ModifyLiquidityParams(-300_000, 300_000, 1e20, 0), "");
         for (uint256 j; j < 32; j++) {
-            // Ticks -256*(2j+2)-1 and -256*(2j+1)-1: the highest tick of words -(2j+3) and -(2j+2).
-            int24 upper = -int24(int256(256 * (2 * j + 1) + 1));
+            // Ticks -256*(2j+2) and -256*(2j+1): the lowest tick of words -(2j+2) and -(2j+1).
+            int24 upper = -int24(int256(256 * (2 * j + 1)));
             modifyLiquidityRouter.modifyLiquidity(
                 edgePool, ModifyLiquidityParams(upper - 256, upper, 1e18, bytes32(j + 1)), ""
             );
