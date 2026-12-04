@@ -131,3 +131,24 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Context: Any namer of a hook can claim any free label, including labels that resemble well-known projects.
 - Decision: No reservation mechanism. A label is not proof of affiliation or authenticity. A hook's identity is the full ENS name together with the registered hook address (the canonical check in `docs/IMPLEMENTATION_PLAN.md` section 2.6).
 - Consequences: Documentation, the SDK and any user interface must say that a label alone proves nothing, and must display the hook address and canonical-check result next to the name.
+
+## D-020: Pool scope of the guarantee
+
+- Status: Accepted, 2026-12-04 (maintainer approval of the M2.6 remediation, findings F-01 and F-02).
+- Context: Uniswap v4 pool creation is permissionless, so any pool can use a registered hook, and traders choose `hookData`. The router measured every such pool against the hallmark, so anyone could slash an honest hook through a pool with a static LP fee above the hallmark.
+- Decision: The router refuses a pool whose LP fee is static and above `maxLpFeePips` as non-conforming (`PoolFeeAboveHallmark`); nothing is recorded. Dynamic-fee pools stay measured, because only the hook can set their fee. The guarantee is stated as: a hook is never slashed for measurement noise, its own reverts or gas use, partial fills, or a static pool fee above its hallmark; it remains responsible for its behavior in every pool that uses it and for every `hookData` (`docs/OPERATORS.md`).
+- Consequences: Operators must restrict unsupported pools in `beforeInitialize` and cap input-dependent costs. A cheating hook in a pool whose static fee exceeds its hallmark cannot be measured there; guarded traders are refused, not harmed.
+
+## D-021: An unbonding bond counts until it is withdrawable
+
+- Status: Accepted, 2026-12-04 (M2.6 finding F-03).
+- Context: An unbonding bond stopped counting at once, so an operator could front-run a report with `beginUnbond` and restore the hook with `cancelUnbond`.
+- Decision: `isBonded` is true while the bond is at least `MIN_BOND`, not frozen, and not withdrawable (`block.timestamp < unbondingAt + UNBOND_DELAY`). The guard and `withdraw` share the same boundary.
+- Consequences: A bond stays at risk for the full `UNBOND_DELAY` after `beginUnbond`, as D-012 intended. A hook can be activated while its bond is unbonding; it stops being guardable when the bond becomes withdrawable. No new economic parameter.
+
+## D-022: Explicit bounty recipient
+
+- Status: Accepted, 2026-12-04 (M2.6 finding F-05).
+- Context: The bounty went to `msg.sender`, so contract callers might be unable to claim, and anyone resending a report took its bounty.
+- Decision: `GuardedSwap.reporter` names the bounty recipient (zero means the caller); `BondVault.claimTo(to)` lets a reporter be paid at another address. Bounty size and timing are unchanged.
+- Consequences: A copy of a report transaction pays the named reporter. A third party who learns from the public mempool that a hook cheats can still send its own independent report first; no on-chain mechanism prevents that, because the violation is reproducible by anyone (commit-reveal does not help: standing commitments can be kept for every active hook). Reporters who need protection should use private transaction submission.
