@@ -10,9 +10,11 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 
 - Status: Accepted, 2026-12-04
 - Context: The feasibility assessment concluded Assay is viable only in a narrowed form.
-- Decision: v1 supports guarded **single-hop** swaps on Uniswap v4 pools whose currencies are both standard ERC-20 tokens, through `AssayRouter` only. Excluded: native ETH pairs, fee-on-transfer and rebasing tokens, multi-hop routes, custom-curve and aggregator hooks (they fail the full-fill rule and abort), and any protection for execution paths other than `AssayRouter`.
+- Decision: v1 supports guarded **single-hop** swaps on Uniswap v4 pools whose currencies are both standard ERC-20 tokens, through `AssayRouter` only. Excluded: native ETH pairs, fee-on-transfer and rebasing tokens, multi-hop routes, and any protection for execution paths other than `AssayRouter`.
 - Consequences: Hooks remain free to behave differently toward other routers. Documentation must say so.
 - Evidence: `docs/feasibility/G1-curvemeter.md`, `docs/feasibility/G3-ensv2.md`.
+
+- Amended 2026-12-04: the original text excluded custom-curve and aggregator hooks on the assumption that they fail the full-fill rule. The G2 suite showed that a custom curve that fully fills is measured against the pool's concentrated-liquidity baseline like any other hook (it executes within the envelope and is a violation outside it). Pools whose concentrated liquidity cannot fill the swap are non-conforming because the baseline itself is a partial fill.
 
 ## D-002: Baseline definition
 
@@ -115,3 +117,10 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Context: Bonds need one asset whose transfer behavior is fully known. Paying bounties in each reporter's ENSIP-31 preferred asset would add swaps and token risk to the violation path.
 - Decision: `BondVault` holds bonds in native ETH. All outgoing value transfers (bounty claims, withdrawals after unbonding) are pull-based and protected by a reentrancy guard. The violation path itself transfers no value.
 - Consequences: Bounties are paid in ETH. Converting to a preferred asset is left to agents off-chain.
+
+## D-018: Meter cap values
+
+- Status: Proposed, 2026-12-04. To be confirmed in M2.4 after the deployed-PoolManager equivalence run.
+- Context: `AssayRouterGasTest` (cold reads, one measured call per test) measured: small swap (2 steps) 134.8k plain versus 202.4k guarded (+67.6k); 43 steps and 40 crossings 1.373M versus 1.702M (+329k); 158 steps and no crossings 1.010M versus 1.799M (+789k). The meter alone costs about 34k for 2 steps and about 6.7k per additional step with cold reads; a crossing adds one `liquidityNet` read. In the G1 campaign, swaps on tick spacing 60 or more needed few steps; step counts in the thousands came only from tick spacing 1 to 10 combined with price moves across most of the tick range.
+- Decision (proposed): `maxSteps = 256` and `maxCrossings = 64`, passed to the `AssayRouter` constructor. 256 steps let a tick-spacing-1 swap move about 65,000 ticks. Worst-case meter cost is about 34k + 256 x 6.7k + 64 x 2.6k, roughly 1.9M gas, on top of the swap itself.
+- Consequences: Swaps above either cap are non-conforming and abort with `StepLimitExceeded` or `CrossingLimitExceeded`; nothing is recorded. Integrators should split such swaps. The values are constructor arguments, so a deployment can choose others without code changes.
