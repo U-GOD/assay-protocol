@@ -188,6 +188,7 @@ Order of checks in the router (outer frame):
 
 1. `deadline >= block.timestamp`; `amountSpecified != 0`; currencies are not native (D-001).
 2. `guardView(hook)`: status `Active`, code hash matches, bonded. Otherwise revert `HookNotGuardable(reason)`.
+2a. Pool scope (M2.6 F-01): if the pool's LP fee is static and greater than `hallmark.maxLpFeePips`, revert `NonConforming(PoolFeeAboveHallmark)`. Pool creation is permissionless, so a static fee is chosen by whoever created the pool, not by the hook. Dynamic fees can only be set by the hook and remain measured.
 3. Inside `unlockCallback`: compute the baseline with `CurveMeter.quote(manager, key.toId(), tickSpacing, zeroForOne, amountSpecified, sqrtPriceLimitX96, hallmark.maxLpFeePips, MAX_STEPS, MAX_CROSSINGS)`. Revert of the meter, or `fullFill == false`, means non-conforming: revert `NonConforming(reason)`.
 4. Call `this.measuredHop(...)` with a low-level call that copies at most `MAX_RETURN_BYTES` of return data.
 5. Interpret the result: success means a valid, within-envelope delta. A revert whose data begins with the `AssayViolation` selector and has the exact expected length is a violation. Any other revert is non-conforming.
@@ -241,7 +242,7 @@ stateDiagram-v2
   Settled --> Empty
 ```
 
-A bond in `Unbonding` does not count toward `isBonded`, so a hook whose operator starts unbonding immediately stops being guardable.
+A bond in `Unbonding` keeps counting toward `isBonded`, and can still be frozen, until `unbondingAt + UNBOND_DELAY`; from that moment it is withdrawable and no longer counts (D-021, M2.6 F-03). Starting or cancelling unbonding therefore changes neither guardability nor reportability. Until M2.6 an unbonding bond stopped counting at once, which let an operator dodge a pending report.
 
 ### 3.6 Status machine
 
@@ -281,6 +282,8 @@ Each invariant names the tests that must cover it.
 | I-12 | A registered label resolves to `AssayResolver` in every status; suspended and revoked hooks publish no hallmark. | M3.1, M3.3 fork tests |
 | I-13 | `AssayResolver` returns Assay records only for exact `<label>.<parent>.eth` names bound in the registry, and only when the calldata node equals the namehash of the name. | M3.1 tests |
 | I-14 | No address, including the deployer, can change wiring (router, registry, vault, resolver, parent name subregistry/resolver) after deployment. | M2.1, M2.2, M3.3 tests |
+| I-15 | A guarded swap on a pool whose static LP fee exceeds the hallmark never records a violation; no pool configuration a third party can choose records a violation against a hook that takes nothing and sets no fee. | M2.6 remediation tests (`AssayRouterRemediationTest`) |
+| I-16 | A bond counts toward `isBonded` exactly while it is at least `MIN_BOND`, not frozen and not withdrawable; `beginUnbond` and `cancelUnbond` never change `isBonded` at the time of the call. | M2.2 invariant, M2.6 remediation tests |
 
 ---
 
@@ -392,8 +395,8 @@ struct Bond {
 - `beginUnbond(address hook)`, `cancelUnbond(address hook)`, `withdraw(address hook)` after `UNBOND_DELAY`: operator only; not frozen.
 - `onViolation(address hook, address reporter)`: registry only; freezes the whole bond (bonded or unbonding).
 - `settle(address hook)`: anyone, after `frozenAt + BOUNTY_DELAY`: credits `amount * BOUNTY_BPS / 10_000` to `claimable[reporter]`, burns the remainder, and resets the bond. Draft burn mechanism: add the remainder to a `burned` counter and leave the ETH permanently locked in the vault, which has no function that can move it (open question Q-009).
-- `claim()`: pull payment of `claimable[msg.sender]`.
-- `isBonded(address hook) returns (bool)`: `amount >= MIN_BOND && unbondingAt == 0 && frozenAt == 0`.
+- `claim()`: pull payment of `claimable[msg.sender]`. `claimTo(address to)`: the same, paid to `to` (M2.6 F-05). Event `Claimed(account, to, amount)`.
+- `isBonded(address hook) returns (bool)`: `amount >= MIN_BOND && frozenAt == 0 && (unbondingAt == 0 || block.timestamp < unbondingAt + UNBOND_DELAY)` (D-021).
 - Reentrancy: all external value transfers are pull-based (`claim`, `withdraw`), checks-effects-interactions, plus a reentrancy guard on both.
 
 Implementation choices within this specification (M2.2):
@@ -421,14 +424,17 @@ struct GuardedSwap {
   address recipient;
   uint256 deadline;
   bytes   hookData;
+  address reporter;             // bounty recipient on a violation; zero means msg.sender (D-022)
 }
 
 enum Outcome { Executed, ViolationRecorded }
 enum GuardFailure { NotActive, CodeHashMismatch, NotBonded }
-enum NonConformity { BaselinePartialFill, SwapFailed, ActualPartialFill, UnexpectedFailure }
+enum NonConformity { BaselinePartialFill, SwapFailed, ActualPartialFill, UnexpectedFailure, PoolFeeAboveHallmark }
 
 constructor(IPoolManager manager, IAssayRegistry registry, uint32 maxSteps, uint32 maxCrossings) // caps non-zero
-function swap(GuardedSwap calldata p) external returns (Outcome outcome, uint256 amountIn, uint256 amountOut);
+function swap(GuardedSwap calldata p) external returns (Outcome outcome, uint256 amountIn, uint256 amountOut, uint256 inputRefund);
+// amountIn: input paid by the trader; amountOut: output delivered; inputRefund: input currency delivered to the
+// recipient when the hook pays more than the whole input of an exact-output swap (then amountIn is 0) (M2.6 F-04)
 function unlockCallback(bytes calldata data) external returns (bytes memory);   // PoolManager only
 function measuredHop(PoolKey key, SwapParams params, bytes hookData,
                      uint256 baselineAmount, uint256 boundAmount) external returns (BalanceDelta); // self only
@@ -444,7 +450,7 @@ Rules: section 3.3, with these implementation details:
 
 Errors: `DeadlineExpired`, `ZeroAmount`, `UnsupportedCurrency`, `InvalidRecipient`, `InvalidCaps`, `HookNotGuardable(GuardFailure)`, `NonConforming(NonConformity)`, `LimitNotMet(amount, limit)`, `NotPoolManager`, `NotSelf`, and the measured-frame errors `AssayViolation`, `MeasuredSwapFailed`, `MeasuredPartialFill`.
 
-Events: `GuardedSwapExecuted(poolId, hook, trader, amountIn, amountOut, baselineAmount)`, `ViolationDetected(poolId, hook, reporter, evidenceHash, evidence)`, `ViolationRecordingFailed(hook, evidenceHash)`.
+Events: `GuardedSwapExecuted(poolId, hook, trader, amountIn, amountOut, inputRefund, baselineAmount)`, `ViolationDetected(poolId, hook, reporter, evidenceHash, evidence)` (reporter is the bounty recipient), `ViolationRecordingFailed(hook, evidenceHash)`.
 
 Custom-curve hooks: a hook that replaces the curve through a `beforeSwap` return delta and fully fills is measured against the pool's concentrated-liquidity baseline like any other hook (test `test_customCurve_*`). If the pool has no concentrated liquidity able to fill the swap, the baseline is a partial fill and the swap is non-conforming.
 
