@@ -199,6 +199,7 @@ Design points confirmed on the fork:
 
 - A suspended hook keeps its resolver and publishes `assay.status = suspended` with no hallmark. Removing the resolver instead would make the Universal Resolver fall back to the parent's resolver, which was shown to leak a stale `active` status.
 - Anyone can publish a name with fake `assay.*` text records elsewhere. Clients must check that `UniversalHelper.findParentRegistry(name)` is the Assay registry and that the registry's binding agrees with the name's address. The SDK will provide this check.
+- Labels are first come, first served (decision D-019). A label such as `uniswap.assay.eth` is not proof of affiliation with anyone. The identity of a hook is its full name together with its registered hook address.
 - Reviewers can be given write access to exactly one record key each (`assay.review.<id>`) on a shared `PermissionedResolver` instance.
 
 ## 11. Trust assumptions and limitations
