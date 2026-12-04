@@ -83,7 +83,7 @@ contract AssayRouterTest is RouterTestBase {
 
     function test_emitsGuardedSwapExecuted() public {
         vm.expectEmit(true, true, true, false, address(router));
-        emit IAssayRouter.GuardedSwapExecuted(k.toId(), address(hook), trader, 0, 0, 0);
+        emit IAssayRouter.GuardedSwapExecuted(k.toId(), address(hook), trader, 0, 0, 0, 0);
         _swap(_params(k, true, -1e18));
     }
 
