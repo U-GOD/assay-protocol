@@ -1,0 +1,530 @@
+No files changed, compilation skipped
+
+Ran 20 tests for test/G1Equivalence.t.sol:G1EquivalenceTest
+[PASS] test_campaign_00() (gas: 35074257933)
+Logs:
+  cases 5000
+  swapsAttempted 12384
+  compared 10767
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1617
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7440
+  partialFills 3327
+  exactOut 3015
+  withProtocolFee 7400
+  dynamicFeeCases 3789
+  swapsWithCrossings 3101
+  totalCrossings 11425
+  maxCrossings 47
+  positionsAdded 39705
+  positionsFailed 808
+  firstBadSeed 0
+  maxMeterGas 51614375
+  meterOutOfGas 0
+  maxSteps 6940
+  stepsOver100 839
+
+[PASS] test_campaign_01() (gas: 35396913847)
+Logs:
+  cases 5000
+  swapsAttempted 12574
+  compared 10967
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1607
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7640
+  partialFills 3327
+  exactOut 3118
+  withProtocolFee 7464
+  dynamicFeeCases 3708
+  swapsWithCrossings 3127
+  totalCrossings 11206
+  maxCrossings 51
+  positionsAdded 39828
+  positionsFailed 760
+  firstBadSeed 0
+  maxMeterGas 51665839
+  meterOutOfGas 0
+  maxSteps 6941
+  stepsOver100 792
+
+[PASS] test_campaign_02() (gas: 36593641394)
+Logs:
+  cases 5000
+  swapsAttempted 12304
+  compared 10737
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1567
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7471
+  partialFills 3266
+  exactOut 3098
+  withProtocolFee 7312
+  dynamicFeeCases 3736
+  swapsWithCrossings 3138
+  totalCrossings 11445
+  maxCrossings 55
+  positionsAdded 39514
+  positionsFailed 707
+  firstBadSeed 0
+  maxMeterGas 51637498
+  meterOutOfGas 0
+  maxSteps 6941
+  stepsOver100 868
+
+[PASS] test_campaign_03() (gas: 34602836598)
+Logs:
+  cases 5000
+  swapsAttempted 12390
+  compared 10808
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1582
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7513
+  partialFills 3295
+  exactOut 3100
+  withProtocolFee 7458
+  dynamicFeeCases 3669
+  swapsWithCrossings 3181
+  totalCrossings 11935
+  maxCrossings 45
+  positionsAdded 38981
+  positionsFailed 793
+  firstBadSeed 0
+  maxMeterGas 51632103
+  meterOutOfGas 0
+  maxSteps 6942
+  stepsOver100 826
+
+[PASS] test_campaign_04() (gas: 36988344145)
+Logs:
+  cases 5000
+  swapsAttempted 12578
+  compared 11018
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1560
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7627
+  partialFills 3391
+  exactOut 3243
+  withProtocolFee 7604
+  dynamicFeeCases 3808
+  swapsWithCrossings 3236
+  totalCrossings 11579
+  maxCrossings 65
+  positionsAdded 39040
+  positionsFailed 762
+  firstBadSeed 0
+  maxMeterGas 51579522
+  meterOutOfGas 0
+  maxSteps 6940
+  stepsOver100 909
+
+[PASS] test_campaign_05() (gas: 35904852493)
+Logs:
+  cases 5000
+  swapsAttempted 12437
+  compared 10878
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1559
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7508
+  partialFills 3370
+  exactOut 3095
+  withProtocolFee 7426
+  dynamicFeeCases 3805
+  swapsWithCrossings 3215
+  totalCrossings 11448
+  maxCrossings 43
+  positionsAdded 39541
+  positionsFailed 662
+  firstBadSeed 0
+  maxMeterGas 52052548
+  meterOutOfGas 0
+  maxSteps 6944
+  stepsOver100 861
+
+[PASS] test_campaign_06() (gas: 35931350981)
+Logs:
+  cases 5000
+  swapsAttempted 12472
+  compared 10855
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1617
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7484
+  partialFills 3371
+  exactOut 3198
+  withProtocolFee 7366
+  dynamicFeeCases 3753
+  swapsWithCrossings 3220
+  totalCrossings 11487
+  maxCrossings 53
+  positionsAdded 38659
+  positionsFailed 784
+  firstBadSeed 0
+  maxMeterGas 51664395
+  meterOutOfGas 0
+  maxSteps 6943
+  stepsOver100 864
+
+[PASS] test_campaign_07() (gas: 37843877871)
+Logs:
+  cases 5000
+  swapsAttempted 12450
+  compared 10821
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1629
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7427
+  partialFills 3394
+  exactOut 3095
+  withProtocolFee 7366
+  dynamicFeeCases 3749
+  swapsWithCrossings 3221
+  totalCrossings 11755
+  maxCrossings 46
+  positionsAdded 40618
+  positionsFailed 755
+  firstBadSeed 0
+  maxMeterGas 51646533
+  meterOutOfGas 0
+  maxSteps 6944
+  stepsOver100 893
+
+[PASS] test_campaign_08() (gas: 35961880823)
+Logs:
+  cases 5000
+  swapsAttempted 12426
+  compared 10856
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1570
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7448
+  partialFills 3408
+  exactOut 3118
+  withProtocolFee 7417
+  dynamicFeeCases 3754
+  swapsWithCrossings 3169
+  totalCrossings 11081
+  maxCrossings 53
+  positionsAdded 39094
+  positionsFailed 741
+  firstBadSeed 0
+  maxMeterGas 51599139
+  meterOutOfGas 0
+  maxSteps 6938
+  stepsOver100 828
+
+[PASS] test_campaign_09() (gas: 34339985333)
+Logs:
+  cases 5000
+  swapsAttempted 12416
+  compared 10796
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1620
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7511
+  partialFills 3285
+  exactOut 3122
+  withProtocolFee 7597
+  dynamicFeeCases 3794
+  swapsWithCrossings 3188
+  totalCrossings 12091
+  maxCrossings 52
+  positionsAdded 40647
+  positionsFailed 737
+  firstBadSeed 0
+  maxMeterGas 51672655
+  meterOutOfGas 0
+  maxSteps 6944
+  stepsOver100 837
+
+[PASS] test_campaign_10() (gas: 34362433517)
+Logs:
+  cases 5000
+  swapsAttempted 12585
+  compared 10995
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1590
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7614
+  partialFills 3381
+  exactOut 3113
+  withProtocolFee 7625
+  dynamicFeeCases 3789
+  swapsWithCrossings 3192
+  totalCrossings 11240
+  maxCrossings 64
+  positionsAdded 39100
+  positionsFailed 757
+  firstBadSeed 0
+  maxMeterGas 51653992
+  meterOutOfGas 0
+  maxSteps 6943
+  stepsOver100 811
+
+[PASS] test_campaign_11() (gas: 35157996876)
+Logs:
+  cases 5000
+  swapsAttempted 12614
+  compared 11048
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1566
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7684
+  partialFills 3364
+  exactOut 3200
+  withProtocolFee 7693
+  dynamicFeeCases 3804
+  swapsWithCrossings 3258
+  totalCrossings 11333
+  maxCrossings 53
+  positionsAdded 40518
+  positionsFailed 704
+  firstBadSeed 0
+  maxMeterGas 51596537
+  meterOutOfGas 0
+  maxSteps 6938
+  stepsOver100 815
+
+[PASS] test_campaign_12() (gas: 35711036439)
+Logs:
+  cases 5000
+  swapsAttempted 12614
+  compared 11043
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1571
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7565
+  partialFills 3478
+  exactOut 3046
+  withProtocolFee 7669
+  dynamicFeeCases 3744
+  swapsWithCrossings 3267
+  totalCrossings 11488
+  maxCrossings 54
+  positionsAdded 38591
+  positionsFailed 701
+  firstBadSeed 0
+  maxMeterGas 51657855
+  meterOutOfGas 0
+  maxSteps 6941
+  stepsOver100 866
+
+[PASS] test_campaign_13() (gas: 37207725241)
+Logs:
+  cases 5000
+  swapsAttempted 12717
+  compared 11086
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1631
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7530
+  partialFills 3556
+  exactOut 3236
+  withProtocolFee 7831
+  dynamicFeeCases 3796
+  swapsWithCrossings 3358
+  totalCrossings 12093
+  maxCrossings 52
+  positionsAdded 38778
+  positionsFailed 774
+  firstBadSeed 0
+  maxMeterGas 51661933
+  meterOutOfGas 0
+  maxSteps 6942
+  stepsOver100 869
+
+[PASS] test_campaign_14() (gas: 33505712735)
+Logs:
+  cases 5000
+  swapsAttempted 12448
+  compared 10886
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1562
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7614
+  partialFills 3272
+  exactOut 3077
+  withProtocolFee 7699
+  dynamicFeeCases 3717
+  swapsWithCrossings 3247
+  totalCrossings 11480
+  maxCrossings 56
+  positionsAdded 38735
+  positionsFailed 700
+  firstBadSeed 0
+  maxMeterGas 51915492
+  meterOutOfGas 0
+  maxSteps 6944
+  stepsOver100 803
+
+[PASS] test_campaign_15() (gas: 34745774259)
+Logs:
+  cases 5000
+  swapsAttempted 12461
+  compared 10906
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1555
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7496
+  partialFills 3410
+  exactOut 3127
+  withProtocolFee 7550
+  dynamicFeeCases 3752
+  swapsWithCrossings 3237
+  totalCrossings 10927
+  maxCrossings 47
+  positionsAdded 37471
+  positionsFailed 838
+  firstBadSeed 0
+  maxMeterGas 51600610
+  meterOutOfGas 0
+  maxSteps 6940
+  stepsOver100 848
+
+[PASS] test_campaign_16() (gas: 33951828617)
+Logs:
+  cases 5000
+  swapsAttempted 12429
+  compared 10785
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1644
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7367
+  partialFills 3418
+  exactOut 3119
+  withProtocolFee 7532
+  dynamicFeeCases 3731
+  swapsWithCrossings 3260
+  totalCrossings 11759
+  maxCrossings 64
+  positionsAdded 39082
+  positionsFailed 737
+  firstBadSeed 0
+  maxMeterGas 51628573
+  meterOutOfGas 0
+  maxSteps 6940
+  stepsOver100 833
+
+[PASS] test_campaign_17() (gas: 36000771874)
+Logs:
+  cases 5000
+  swapsAttempted 12576
+  compared 10931
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1645
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7521
+  partialFills 3410
+  exactOut 3101
+  withProtocolFee 7694
+  dynamicFeeCases 3760
+  swapsWithCrossings 3239
+  totalCrossings 12356
+  maxCrossings 59
+  positionsAdded 39926
+  positionsFailed 836
+  firstBadSeed 0
+  maxMeterGas 51663752
+  meterOutOfGas 0
+  maxSteps 6941
+  stepsOver100 820
+
+[PASS] test_campaign_18() (gas: 35330977672)
+Logs:
+  cases 5000
+  swapsAttempted 12425
+  compared 10781
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1644
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7494
+  partialFills 3287
+  exactOut 3123
+  withProtocolFee 7369
+  dynamicFeeCases 3794
+  swapsWithCrossings 3257
+  totalCrossings 11571
+  maxCrossings 49
+  positionsAdded 39291
+  positionsFailed 770
+  firstBadSeed 0
+  maxMeterGas 52044799
+  meterOutOfGas 0
+  maxSteps 6944
+  stepsOver100 821
+
+[PASS] test_campaign_19() (gas: 36361569530)
+Logs:
+  cases 5000
+  swapsAttempted 12560
+  compared 11024
+  mismatches 0
+  maxAbsDiff 0
+  bothRevert 1536
+  pmOnlyRevert 0
+  meterOnlyRevert 0
+  fullFills 7670
+  partialFills 3354
+  exactOut 3110
+  withProtocolFee 7548
+  dynamicFeeCases 3759
+  swapsWithCrossings 3255
+  totalCrossings 11729
+  maxCrossings 61
+  positionsAdded 39267
+  positionsFailed 705
+  firstBadSeed 0
+  maxMeterGas 51621822
+  meterOutOfGas 0
+  maxSteps 6940
+  stepsOver100 883
+
+Suite result: ok. 20 passed; 0 failed; 0 skipped; finished in 1442.55s (5620.88s CPU time)
+
+Ran 1 test suite in 1443.71s (1442.55s CPU time): 20 tests passed, 0 failed, 0 skipped (20 total tests)
+
+real	24m42.948s
+user	91m12.387s
+sys	0m51.635s
