@@ -115,7 +115,8 @@ contract LifecycleTest is SepoliaPoolManager {
             limitAmount: amountSpecified < 0 ? 0 : type(uint256).max,
             recipient: address(0x1234),
             deadline: T0 + 365 days,
-            hookData: ""
+            hookData: "",
+            reporter: address(0)
         });
     }
 
@@ -123,7 +124,7 @@ contract LifecycleTest is SepoliaPoolManager {
         IAssayRouter.GuardedSwap memory p = _params(k, amount);
         p.recipient = recipient;
         vm.prank(trader);
-        (o,,) = router.swap(p);
+        (o,,,) = router.swap(p);
     }
 
     function _bal(Currency c, address who) internal view returns (uint256) {
@@ -480,7 +481,7 @@ contract LifecycleTest is SepoliaPoolManager {
 
     function test_reentrancy_hookSideCallsPersistOnlyWhenHonest() public {
         // The same side calls on an honest swap succeed (the hook is its own operator), and take effect after the
-        // swap. Starting to unbond makes the hook unguardable from then on: no later swap can be measured.
+        // swap. Since M2.6 F-03 the unbonding bond stays guardable and freezable until it becomes withdrawable.
         OwnedBaitHook h = OwnedBaitHook(
             payable(_deployHook("OwnedBaitHook.sol:OwnedBaitHook", abi.encode(manager, address(0)), AFTER_DELTA, 0xC2))
         );
@@ -495,10 +496,86 @@ contract LifecycleTest is SepoliaPoolManager {
 
         assertEq(uint8(_swap(k, -1e18)), uint8(IAssayRouter.Outcome.Executed));
         assertEq(h.sideCallSuccesses(), 1);
-        assertFalse(vault.isBonded(address(h)));
+        assertEq(vault.bondOf(address(h)).unbondingAt, T0);
+        assertTrue(vault.isBonded(address(h)), "still guardable while the delay runs");
+
+        // A violation during unbonding is recorded and freezes the bond.
+        h.setSideCalls(new address[](0), new bytes[](0));
+        h.setFeeBps(50);
+        assertEq(uint8(_swap(k, -1e18)), uint8(IAssayRouter.Outcome.ViolationRecorded));
+        assertEq(vault.bondOf(address(h)).frozenAt, T0);
+    }
+
+    // ------------------------------------------------------------------
+    // M2.6 F-03 and F-05 with the real contracts
+    // ------------------------------------------------------------------
+
+    function test_F03_operatorFrontRunsWithBeginUnbond_reportStillRecorded() public {
+        _register(address(hook), "bait", operator);
+        _bondAndActivate(address(hook), operator, 1 ether);
+        hook.setFeeBps(50);
+        vm.prank(operator);
+        vault.beginUnbond(address(hook)); // front-run
+        assertEq(uint8(_swap(key, -1e18)), uint8(IAssayRouter.Outcome.ViolationRecorded));
+        assertEq(uint8(registry.statusOf(address(hook))), uint8(IAssayRegistry.Status.Suspended));
+        assertEq(vault.bondOf(address(hook)).frozenAt, T0);
+        vm.warp(T0 + 3 days);
+        vm.prank(operator);
+        vm.expectRevert(IBondVault.BondFrozen.selector);
+        vault.withdraw(address(hook));
+    }
+
+    function test_F03_beginAndCancelUnbond_reportStillRecorded() public {
+        _register(address(hook), "bait", operator);
+        _bondAndActivate(address(hook), operator, 1 ether);
+        hook.setFeeBps(50);
+        vm.startPrank(operator);
+        vault.beginUnbond(address(hook));
+        vault.cancelUnbond(address(hook));
+        vm.stopPrank();
+        assertEq(uint8(_swap(key, -1e18)), uint8(IAssayRouter.Outcome.ViolationRecorded));
+        assertEq(vault.bondOf(address(hook)).frozenAt, T0);
+    }
+
+    function test_F03_withdrawableBond_isNotGuardable() public {
+        _register(address(hook), "bait", operator);
+        _bondAndActivate(address(hook), operator, 1 ether);
+        vm.prank(operator);
+        vault.beginUnbond(address(hook));
+        vm.warp(T0 + 3 days - 1);
+        assertEq(uint8(_swap(key, -1e18)), uint8(IAssayRouter.Outcome.Executed), "guardable until withdrawable");
+        vm.warp(T0 + 3 days);
         vm.prank(trader);
         vm.expectRevert(_guardFailure(IAssayRouter.GuardFailure.NotBonded));
-        router.swap(_params(k, -1e18));
+        router.swap(_params(key, -1e18));
+        uint256 before = operator.balance;
+        vm.prank(operator);
+        vault.withdraw(address(hook));
+        assertEq(operator.balance - before, 1 ether);
+    }
+
+    function test_F05_namedReporterIsPaid_notTheSender() public {
+        _register(address(hook), "bait", operator);
+        _bondAndActivate(address(hook), operator, 1 ether);
+        hook.setFeeBps(50);
+        address agent = makeAddr("agent");
+        IAssayRouter.GuardedSwap memory p = _params(key, -1e18);
+        p.recipient = recipient;
+        p.reporter = agent;
+        vm.prank(trader); // a relayer or a front-runner resending the same calldata
+        (IAssayRouter.Outcome o,,,) = router.swap(p);
+        assertEq(uint8(o), uint8(IAssayRouter.Outcome.ViolationRecorded));
+        assertEq(vault.bondOf(address(hook)).reporter, agent);
+        vm.warp(T0 + 1 days);
+        vault.settle(address(hook));
+        assertEq(vault.claimable(trader), 0);
+        vm.prank(agent);
+        vault.claim();
+        assertEq(agent.balance, 0.2 ether);
+        vm.prank(agent);
+        vm.expectRevert(IBondVault.NothingToClaim.selector);
+        vault.claim();
+        _assertVaultAccounting();
     }
 
     function test_reentrancy_reporterReentersOnClaim() public {
@@ -543,7 +620,7 @@ contract ClaimReenterer {
     }
 
     function swap(IAssayRouter.GuardedSwap calldata p) external returns (IAssayRouter.Outcome o) {
-        (o,,) = router.swap(p);
+        (o,,,) = router.swap(p);
     }
 
     function arm(IAssayRouter.GuardedSwap calldata p) external {
