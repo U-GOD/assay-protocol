@@ -42,7 +42,7 @@ Last updated: 2026-12-04 by Claude Code.
 | ID | Blocker | Affects | Decision needed from |
 |---|---|---|---|
 | B1 | Resolved 2026-12-04: G2 passed locally (see "G2 gate" below). Remaining: rerun against the real `BondVault` (M2.5) and the deployed PoolManager (M2.4) | | |
-| B2 | Partly resolved: gas measured locally and caps proposed (D-018). Remaining: fork measurement against the deployed PoolManager and maintainer acceptance of D-018 | M2.4 | maintainer (D-018) |
+| B2 | Partly resolved: gas measured locally; D-018 caps (256 steps, 64 crossings) accepted provisionally on 2026-12-04. Remaining: Sepolia fork validation and worst-case gas analysis before D-018 is final | M2.4 | engineering |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
@@ -54,14 +54,14 @@ Last updated: 2026-12-04 by Claude Code.
 | Q-001 | Mainnet path for the BUSL-1.1 meter before 2027-06-15: clean-room rewrite or licensor confirmation (D-004) | maintainer | open; testnet-only until resolved |
 | Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | open |
 | Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
-| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4), maintainer | proposed: 256 and 64 (D-018) |
+| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | provisionally accepted: 256 and 64 (D-018); final after M2.4 |
 | Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
 | Q-006 | Review resolver admin: keep with the maintainer or renounce after onboarding reviewers | maintainer (M3.2) | open |
 | Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
 | Q-008 | Native ETH pairs in a later version | Claude Code | deferred (v1 unsupported) |
 | Q-009 | Burn mechanism: lock in the vault (draft) or transfer to a burn address | Claude Code (M2.2) | open |
 | Q-010 | Meter fault proof that voids bounties of a faulty meter version (M2.7, optional) | Claude Code | deferred |
-| Q-011 | Label squatting: any namer can claim any free label, including names that imitate well-known projects. Accept (first come, first served) or add a reservation mechanism? | maintainer | open |
+| Q-011 | Label squatting | maintainer | decided 2026-12-04: first come, first served, no reservation; labels are not proof of affiliation (D-019) |
 | Q-012 | A hook can behave honestly toward the router and differently on other paths, or depend on `tx.origin`/gas. Accepted v1 limitation (README section 11); revisit if a canary strategy can detect it | Claude Code | open |
 
 ## Test results
