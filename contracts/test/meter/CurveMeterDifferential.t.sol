@@ -76,7 +76,7 @@ contract CurveMeterDifferentialTest is Test, Deployers {
     SwapExecutor internal executor;
     MeterHarness internal meter;
 
-    function setUp() public {
+    function setUp() public virtual {
         deployFreshManagerAndRouters();
         (currency0, currency1) = deployMintAndApprove2Currencies();
         manager.setProtocolFeeController(address(this));
