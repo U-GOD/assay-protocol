@@ -18,10 +18,10 @@ Last updated: 2026-12-04 by Claude Code.
 | M1.2 | CurveMeter differential and bounds suites | Claude Code | TESTED | 2026-12-04 | see "Test results" below |
 | M1.3 | Meter coverage extension | Cursor | NOT STARTED | | waits for M1.2 REVIEWED |
 | M2.1 | AssayRegistry | Claude Code | TESTED | 2026-12-04 | 50 tests; review in M2.6 |
-| M2.2 | BondVault | Claude Code | NOT STARTED | | |
+| M2.2 | BondVault | Claude Code | IN PROGRESS | 2026-12-04 | claimed by Claude Code |
 | M2.3a | Adversarial hook fixtures | Claude Code (reassigned from Cursor) | TESTED | 2026-12-04 | `contracts/test/fixtures/`; exercised by the G2 suite |
 | M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
-| M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | IN PROGRESS | 2026-12-04 | local gas measured, caps proposed (D-018); fork equivalence not started (needs `SEPOLIA_RPC_URL`) |
+| M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
 | M2.5 | Core integration tests | Claude Code | NOT STARTED | | |
 | M2.6 | Phase 2 security review | Claude Code | NOT STARTED | | |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
@@ -42,7 +42,7 @@ Last updated: 2026-12-04 by Claude Code.
 | ID | Blocker | Affects | Decision needed from |
 |---|---|---|---|
 | B1 | Resolved 2026-12-04: G2 passed locally (see "G2 gate" below). Remaining: rerun against the real `BondVault` (M2.5) and the deployed PoolManager (M2.4) | | |
-| B2 | Partly resolved: gas measured locally; D-018 caps (256 steps, 64 crossings) accepted provisionally on 2026-12-04. Remaining: Sepolia fork validation and worst-case gas analysis before D-018 is final | M2.4 | engineering |
+| B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
@@ -54,7 +54,7 @@ Last updated: 2026-12-04 by Claude Code.
 | Q-001 | Mainnet path for the BUSL-1.1 meter before 2027-06-15: clean-room rewrite or licensor confirmation (D-004) | maintainer | open; testnet-only until resolved |
 | Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | open |
 | Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
-| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | provisionally accepted: 256 and 64 (D-018); final after M2.4 |
+| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | resolved: 256 and 64 (D-018 final) |
 | Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
 | Q-006 | Review resolver admin: keep with the maintainer or renounce after onboarding reviewers | maintainer (M3.2) | open |
 | Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
@@ -179,3 +179,11 @@ Template:
 - Ready for Cursor: M0.3 (CI), M0.4 (deployment checker). M2.3a is no longer available.
 - Ready for DeepSeek: DS-1, DS-2, DS-3, DS-4 (router specification review).
 - Notes: test-writing rule for all agents: do not read `block.timestamp` in a test contract after `vm.warp` under via_ir; compute times from constants. Router tests use hooks that register themselves (the namer rule allows an account to name itself).
+
+### 2026-12-04, Claude Code (third entry: M2.4)
+- Last completed: M2.4 TESTED (G4 passed). D-018 final; Q-011 decided (D-019).
+- Files changed: `contracts/test/fork/{SepoliaPoolManager.sol,DeployedPoolManagerEquivalence.t.sol,data/sepolia-pool-manager.runtime.hex}`, `contracts/test/router/AssayRouterWorstCaseGas.t.sol`, `contracts/test/meter/{CurveMeterDifferential,CurveMeterBounds}.t.sol` (`setUp` made virtual), `contracts/foundry.toml` (read permission for `test/fork/data`), `docs/feasibility/G4-gas-and-caps.md`, `docs/DECISIONS.md`, `docs/IMPLEMENTATION_PLAN.md`, `README.md`, this file.
+- Tests run: deployed-bytecode suites 47 of 47; campaign 10,000 cases, 0 mismatches; live fork at block 12269900: bounds 11 of 11 and 2 deterministic cases passed; worst-case gas suite 20 of 20.
+- Failures: a live-fork campaign batch failed after 19 minutes because the public RPC stopped serving the aging fork block (HTTP 403, archive token required). Not a meter mismatch; documented in the G4 record.
+- Remaining risks: the live-fork campaign needs an archive RPC; the deployed-bytecode run covers the same code (hash-verified).
+- Next task for Claude Code: M2.2 BondVault, then M2.5 integration with the real vault.
