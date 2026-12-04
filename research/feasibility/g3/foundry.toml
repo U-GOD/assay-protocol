@@ -1,0 +1,11 @@
+# DISPOSABLE G3 FEASIBILITY SPIKE (Sepolia FORK only) - not the Assay repository
+[profile.default]
+src = "src"
+test = "test"
+libs = ["../g1/lib"]
+solc = "0.8.26"
+evm_version = "cancun"
+optimizer = true
+via_ir = true
+remappings = ["forge-std/=../g1/lib/v4-core/lib/forge-std/src/", "@openzeppelin/=../g1/lib/v4-core/lib/openzeppelin-contracts/"]
+allow_paths = ["../g1"]
