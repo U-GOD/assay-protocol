@@ -22,8 +22,8 @@ import {NoOpTransferToken} from "../fixtures/tokens/NoOpTransferToken.sol";
 
 /// @title M2.6 security review: demonstrations (docs/reviews/M2.6-security-review.md)
 /// @notice Each test reproduces a finding or answers a review question against the production contracts as they are
-///         at the reviewed commit, on the deployed Sepolia PoolManager bytecode. Tests named `test_F..` pass when the
-///         weakness is present: they document current behavior and must be inverted when the finding is fixed.
+///         on the deployed Sepolia PoolManager bytecode. The `test_F..` tests reproduced F-01 and F-03 at the reviewed
+///         commit `98e9a6e` and were inverted by the remediation: they now require the fixed behavior.
 ///         Tests named `test_R..` and `test_Q..` show that a suspected weakness is not present; they must keep passing.
 contract M26FindingsTest is SepoliaPoolManager {
     uint256 internal constant T0 = 1_800_000_000;
@@ -66,7 +66,8 @@ contract M26FindingsTest is SepoliaPoolManager {
             limitAmount: 0,
             recipient: to,
             deadline: T0 + 1 days,
-            hookData: ""
+            hookData: "",
+            reporter: address(0)
         });
     }
 
@@ -97,11 +98,11 @@ contract M26FindingsTest is SepoliaPoolManager {
         (, PoolKey memory ownPool) = _honestActiveHook();
         _approveRouter(trader, currency0, currency1);
         vm.prank(trader);
-        (IAssayRouter.Outcome o,,) = router.swap(_params(ownPool, trader));
+        (IAssayRouter.Outcome o,,,) = router.swap(_params(ownPool, trader));
         assertEq(uint8(o), uint8(IAssayRouter.Outcome.Executed));
     }
 
-    function test_F01_attackerPoolWithHighStaticFee_slashesHonestHook() public {
+    function test_F01_attackerPoolWithHighStaticFee_isRefused() public {
         (OwnedBaitHook h,) = _honestActiveHook();
 
         // The attacker uses two tokens of its own and creates a pool on the honest hook with a 1% static LP fee.
@@ -122,42 +123,35 @@ contract M26FindingsTest is SepoliaPoolManager {
         _approveRouter(attacker, c0, c1);
 
         vm.prank(attacker);
-        (IAssayRouter.Outcome o,,) = router.swap(_params(bad, attacker));
+        vm.expectRevert(
+            abi.encodeWithSelector(IAssayRouter.NonConforming.selector, IAssayRouter.NonConformity.PoolFeeAboveHallmark)
+        );
+        router.swap(_params(bad, attacker));
 
-        // The honest hook is suspended, its whole bond frozen, and the attacker is the reporter.
-        assertEq(uint8(o), uint8(IAssayRouter.Outcome.ViolationRecorded));
-        assertEq(uint8(registry.statusOf(address(h))), uint8(IAssayRegistry.Status.Suspended));
-        assertEq(vault.bondOf(address(h)).reporter, attacker);
-        vm.warp(T0 + 1 days);
-        vault.settle(address(h));
-        uint256 before = attacker.balance;
-        vm.prank(attacker);
-        vault.claim();
-        assertEq(attacker.balance - before, 0.2 ether, "attacker earns the bounty");
-        assertEq(vault.burned(), 0.8 ether, "the honest operator loses the rest");
+        // Fixed (M2.6 remediation): nothing is recorded, the bond is untouched.
+        assertEq(uint8(registry.statusOf(address(h))), uint8(IAssayRegistry.Status.Active));
+        assertEq(vault.bondOf(address(h)).frozenAt, 0);
+        assertTrue(vault.isBonded(address(h)));
     }
 
     // ------------------------------------------------------------------
     // F-03: an operator can dodge a pending report with beginUnbond, then cancelUnbond
     // ------------------------------------------------------------------
 
-    function test_F03_unbondCancel_dodgesPendingReport() public {
+    function test_F03_unbondFrontRun_doesNotDodgeReport() public {
         (OwnedBaitHook h, PoolKey memory ownPool) = _honestActiveHook();
         h.setFeeBps(50); // now cheating: 50 bps against 10 declared
         _approveRouter(trader, currency0, currency1);
 
-        // The operator sees the trader's report in the mempool and front-runs it.
+        // The operator sees the trader's report in the mempool and front-runs it with beginUnbond.
         vm.prank(operator);
         vault.beginUnbond(address(h));
         vm.prank(trader);
-        vm.expectRevert(abi.encodeWithSelector(IAssayRouter.HookNotGuardable.selector, IAssayRouter.GuardFailure.NotBonded));
-        router.swap(_params(ownPool, trader));
-        // Then restores the hook at once: no strike, no freeze, guardable again in the next transaction.
-        vm.prank(operator);
-        vault.cancelUnbond(address(h));
-        assertTrue(vault.isBonded(address(h)));
-        assertEq(registry.record(address(h)).strikes, 0);
-        assertEq(uint8(registry.statusOf(address(h))), uint8(IAssayRegistry.Status.Active));
+        (IAssayRouter.Outcome o,,,) = router.swap(_params(ownPool, trader));
+        // Fixed (M2.6 remediation): the bond still counts while the delay runs, so the report is recorded.
+        assertEq(uint8(o), uint8(IAssayRouter.Outcome.ViolationRecorded));
+        assertEq(registry.record(address(h)).strikes, 1);
+        assertEq(vault.bondOf(address(h)).frozenAt, T0);
     }
 
     // ------------------------------------------------------------------
