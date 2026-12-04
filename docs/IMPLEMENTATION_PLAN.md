@@ -553,7 +553,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 
 #### M0.2 Foundry scaffold
 - Owner: Claude Code. Complexity: L. Dependencies: M0.1.
-- Files: `.gitmodules`, `contracts/lib/v4-core` (submodule at `bea7f6d`), `contracts/foundry.toml`, `contracts/remappings.txt`.
+- Files: `.gitmodules`, `contracts/lib/v4-core` (submodule at `bea7f6d`), `contracts/foundry.toml` (remappings are kept in this file, not in a separate `remappings.txt`).
 - Requirements: settings per D-015; profiles `default`, `deep`, `ci`; `fs_permissions` none beyond defaults.
 - Acceptance: `forge build` succeeds in `contracts/` after `git submodule update --init --recursive`.
 
