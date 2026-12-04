@@ -2,7 +2,7 @@
 
 Assay measures Uniswap v4 hook behavior against declared bounds. A hook operator publishes a bound (a "hallmark") under an ENSv2 name and backs it with a bond. Swaps routed through Assay are compared, in the same transaction, against an exact hook-free baseline computed from the pool's own state. A swap that stays within the bound settles. A swap that breaks it does not settle, and the breach is recorded on-chain as a violation, without an oracle or committee.
 
-Status: early implementation. `CurveMeter`, `AssayRegistry` and `AssayRouter` are implemented and tested; the router has passed its adversarial gate (G2) against a mock bond vault. `BondVault` and `AssayResolver` are specified in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) but not yet implemented. Nothing is deployed. See [Current implementation status](#17-current-implementation-status).
+Status: early implementation. `CurveMeter`, `AssayRegistry`, `BondVault` and `AssayRouter` are implemented and tested, including the router's adversarial gate (G2), meter equivalence with the deployed Sepolia PoolManager (G4), and the full lifecycle with the real contracts. `AssayResolver` is specified in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) but not yet implemented. Nothing is deployed. See [Current implementation status](#17-current-implementation-status).
 
 ## Contents
 
@@ -45,7 +45,7 @@ For v1 (single-hop swaps on ERC-20 pairs):
 
 1. Compute an exact hook-free baseline for a swap from PoolManager state (implemented: `CurveMeter`).
 2. Execute guarded swaps whose trader cost is within the declared envelope, or revert (implemented).
-3. Record violations only from clean, complete measurements, so honest hooks cannot be slashed by inputs they do not control (implemented; bond slashing specified).
+3. Record violations only from clean, complete measurements, so honest hooks cannot be slashed by inputs they do not control (implemented).
 4. Publish each hook's identity, hallmark and status through ENSv2, with an explicit suspended status (specified; integration validated on a Sepolia fork).
 5. Back hallmarks with operator bonds that fund capped bounties for reporters and are otherwise burned (specified).
 
@@ -68,7 +68,7 @@ Non-goals: protecting swaps that do not go through the Assay router, multi-hop r
 | `CurveMeter` | Library: exact hook-free baseline from PoolManager state via `extsload` | Implemented and tested |
 | `AssayRouter` | Guarded execution, measured inner frame, envelope check, settlement, violation reporting | Implemented and tested (G2 passed) |
 | `AssayRegistry` | Hook binding, operator, pinned code hash, hallmarks with timelock, status; ENSv2 `IRegistry` for hook names | Implemented and tested; ENS behavior validated on a fork with the spike |
-| `BondVault` | Native ETH bonds, unbonding, freezing, bounty accounting, burn | Specified |
+| `BondVault` | Native ETH bonds, unbonding, freezing, bounty accounting, burn | Implemented and tested |
 | `AssayResolver` | ENSIP-10 resolver serving records computed from registry state | Specified; spike validated on a fork |
 | Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Specified; validated on a fork |
 | SDK, indexer, agents | TypeScript tooling and agents built on the contracts | Planned |
@@ -87,7 +87,7 @@ Full specification: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
 
 ## 7. Architecture diagram
 
-`BondVault` and `AssayResolver` in this diagram are specified, not yet implemented; the other Assay contracts are implemented.
+`AssayResolver` in this diagram is specified, not yet implemented; the other Assay contracts are implemented.
 
 ```mermaid
 flowchart LR
@@ -145,7 +145,7 @@ sequenceDiagram
 
 ## 9. Bond and violation lifecycle
 
-Hook status is implemented in `AssayRegistry` (M2.1); the bond lifecycle is specified for `BondVault` (M2.2).
+Hook status is implemented in `AssayRegistry` (M2.1) and the bond lifecycle in `BondVault` (M2.2).
 
 Hook status:
 
@@ -234,10 +234,14 @@ contracts/                   Foundry project
   src/meter/CurveMeter.sol   hook-free baseline library (BUSL-1.1)
   src/registry/              AssayRegistry
   src/router/                AssayRouter
+  src/vault/                 BondVault
   src/interfaces/            registry, router, vault and minimal ENSv2 interfaces
   test/meter/                differential and bounds suites
   test/registry/             registry unit and fuzz tests
   test/router/               functional, adversarial (G2), boundary fuzz and gas tests
+  test/vault/                vault unit, reentrancy and invariant tests
+  test/integration/          full lifecycle with the real contracts
+  test/fork/                 meter suites on the deployed Sepolia PoolManager
   test/fixtures/             adversarial hooks and tokens
   test/utils/                executor, fee-only hook, meter harness, mock vault, namer stubs
 docs/
@@ -298,7 +302,10 @@ The default profile runs 25 random cases per campaign batch (500 in total), 64 f
 | M1.2 | Differential and bounds suites | Tested |
 | M2.1 | `AssayRegistry` | Tested |
 | M2.3 | `AssayRouter` and adversarial gate (G2) | Tested against a mock vault |
-| M2.2, M2.4 to M2.6 | Vault, cap confirmation, integration, security review | Not started (gas measured; caps proposed in D-018) |
+| M2.2 | `BondVault` | Tested |
+| M2.4 | Deployed PoolManager equivalence, worst-case gas, caps (G4) | Tested; caps final (D-018) |
+| M2.5 | Core lifecycle integration | Tested |
+| M2.6 | Phase 2 security review | Not started |
 | M3.x | Resolver and ENS fork suite | Not started |
 | M4.x, M5.x | Deployment, SDK, indexer, agents | Not started |
 
@@ -306,11 +313,10 @@ The authoritative and current status, including test results, is in [`docs/STATU
 
 ## 18. Roadmap
 
-1. Meter equivalence against the deployed Sepolia PoolManager on a fork, and confirmation of the cap values.
-2. `BondVault` with freezing, bounties and burn, under invariant tests; full lifecycle integration with the router.
-3. `AssayResolver` and the ENS fork suite.
-4. Deployment scripts, SDK (including a TypeScript port of the meter), indexer.
-5. Sepolia deployment (after approval), agents and demonstration.
+1. Phase 2 security review of the meter, registry, vault and router.
+2. `AssayResolver` and the ENS fork suite.
+3. Deployment scripts, SDK (including a TypeScript port of the meter), indexer.
+4. Sepolia deployment (after approval), agents and demonstration.
 
 ## 19. Security considerations
 
