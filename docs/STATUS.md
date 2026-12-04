@@ -23,7 +23,7 @@ Last updated: 2026-12-04 by Claude Code.
 | M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
 | M2.5 | Core integration tests | Claude Code | TESTED | 2026-12-04 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3) |
-| M2.6 | Phase 2 security review | Claude Code | BLOCKED | 2026-12-04 | `docs/reviews/M2.6-security-review.md`: F-01 Critical (honest hooks can be slashed via attacker pools); fixes await maintainer approval |
+| M2.6 | Phase 2 security review | Claude Code | IN REVIEW | 2026-12-04 | `docs/reviews/M2.6-security-review.md`: F-01 to F-04 fixed, F-05 mitigated (section 10, D-020 to D-022); fixes await a fresh review. Not REVIEWED |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
 | M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
 | M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
@@ -45,7 +45,7 @@ Last updated: 2026-12-04 by Claude Code.
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
-| B6 | M2.6 finding F-01 (Critical): the router records violations for pools whose static LP fee exceeds the hallmark; anyone can slash honest hooks. Production fix awaits approval; F-02 guarantee wording awaits approval | deployment, M1.1 to M2.5 REVIEWED | maintainer |
+| B6 | M2.6 remediation (F-01 to F-05) implemented and tested; a fresh security review of the fixes is required | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | reviewer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -74,6 +74,7 @@ Recorded results. Commands run from `contracts/`.
 | Date | Command | Result |
 |---|---|---|
 | 2026-12-04 | `forge build` | success (solc 0.8.26, via_ir) |
+| 2026-12-04 | `forge test` after M2.6 remediation | 297 of 297, 15 suites; deep: router invariant 5,000 runs, vault invariants 1,000 x 100, F-01 fuzz 5,000 runs; 10 mutations each caught (review section 10) |
 | 2026-12-04 | `forge test` (default profile) | 46 passed, 0 failed: CurveMeterBoundsTest 11, CurveMeterDifferentialTest 35 (64 fuzz runs, 20 campaign batches of 25 cases, 3 negative controls, 11 deterministic cases) |
 | 2026-12-04 | `FOUNDRY_PROFILE=deep forge test --mt test_campaign_ -vv -j 4` | 20 passed, 0 failed; 100,000 cases in 21 min 11 s (see below) |
 
@@ -211,3 +212,12 @@ Template:
 - Findings: F-01 Critical (attacker-created pool with a static fee above the hallmark slashes an honest hook; attacker earns the bounty), F-02 Medium (guarantee wording broader than enforcement), F-03 Low (unbond/cancel dodges a pending report), F-04 Low (exact-output `amountIn` wrap), F-05 Low (reporter is always `msg.sender`). Q-013 and the gas-starvation question resolved as not exploitable, with tests.
 - Blocked on: maintainer approval of the F-01 production fix and of the F-02 wording (B6). Deployment is blocked.
 - Next task for Claude Code after approval: implement F-01 (router reason code and check), regression tests, then F-03 to F-05 as approved; re-run the review tests and move M1.1 to M2.5 to REVIEWED.
+
+### 2026-12-04, Claude Code (sixth entry: M2.6 remediation)
+- Approved by the maintainer: fixes for F-01 to F-05.
+- Production files changed: `src/interfaces/IAssayRouter.sol`, `src/router/AssayRouter.sol`, `src/interfaces/IBondVault.sol`, `src/vault/BondVault.sol`. `AssayRegistry` and `CurveMeter` unchanged.
+- Decisions added: D-020 (pool scope), D-021 (unbonding bond counts until withdrawable), D-022 (explicit bounty recipient). Economic parameters unchanged.
+- Docs: README guarantees, lifecycle and limitations; new `docs/OPERATORS.md`; plan checks, I-15, I-16, interfaces; review section 10 (original findings unchanged).
+- Tests: new `test/router/AssayRouterRemediation.t.sol` (20) and `test/fixtures/hooks/RebateHook.sol`; F-03 and F-05 tests in the vault and integration suites; M2.6 reproductions inverted. Full suite 297 of 297.
+- Remaining risk: F-05 front-running by independent reports (documented, private submission); hookData and hook per-pool state are the operator's responsibility (documented, not enforceable).
+- Blocked on: a fresh security review of the remediation (B6). Do not start M3.1 or any deployment work before it.
