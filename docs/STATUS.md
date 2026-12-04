@@ -1,0 +1,132 @@
+# Assay status
+
+This file is the only place where task state is tracked. Task definitions, owners and acceptance criteria are in `docs/IMPLEMENTATION_PLAN.md` section 9. Status meanings are in `AGENTS.md` section 13. Update a row and commit this file on its own whenever a task changes state.
+
+Last updated: 2026-12-04 by Claude Code.
+
+## Task board
+
+| ID | Task | Owner | Status | Since | Evidence or note |
+|---|---|---|---|---|---|
+| G1 | CurveMeter feasibility | Claude Code | COMPLETE | 2026-12-03 | `docs/feasibility/G1-curvemeter.md` (pass with restrictions) |
+| G3 | ENSv2 feasibility | Claude Code | COMPLETE | 2026-12-03 | `docs/feasibility/G3-ensv2.md` (pass with restrictions, fork only) |
+| M0.1 | Repository documentation | Claude Code | COMPLETE | 2026-12-04 | AGENTS, CLAUDE, README, plan, decisions, deployments, feasibility records |
+| M0.2 | Foundry scaffold | Claude Code | COMPLETE | 2026-12-04 | `forge build` passes; v4-core submodule at `bea7f6d`, nested pins match `docs/DEPLOYMENTS.md` |
+| M0.3 | CI workflow | Cursor | NOT STARTED | | ready (depends on M0.2) |
+| M0.4 | Deployment checker script | Cursor | NOT STARTED | | ready (depends on M0.2) |
+| M1.1 | CurveMeter | Claude Code | TESTED | 2026-12-04 | `contracts/src/meter/CurveMeter.sol`; review pending (M2.6) |
+| M1.2 | CurveMeter differential and bounds suites | Claude Code | TESTED | 2026-12-04 | see "Test results" below |
+| M1.3 | Meter coverage extension | Cursor | NOT STARTED | | waits for M1.2 REVIEWED |
+| M2.1 | AssayRegistry | Claude Code | NOT STARTED | | next Claude Code task |
+| M2.2 | BondVault | Claude Code | NOT STARTED | | |
+| M2.3a | Adversarial hook fixtures | Cursor | NOT STARTED | | ready (depends on M1.2) |
+| M2.3 | AssayRouter and G2 gate | Claude Code | NOT STARTED | | |
+| M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | NOT STARTED | | |
+| M2.5 | Core integration tests | Claude Code | NOT STARTED | | |
+| M2.6 | Phase 2 security review | Claude Code | NOT STARTED | | |
+| M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
+| M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
+| M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
+| M3.4 | Parent name renewal (Q-002) | Claude Code | NOT STARTED | | |
+| M4.1 to M4.5 | Deployment scripts, SDK, live deployment, indexer | Cursor | NOT STARTED | | |
+| M5.1 to M5.6 | Agents, MCP, console, submission | Cursor, DeepSeek | NOT STARTED | | |
+| DS-1 | Specification consistency check | DeepSeek | NOT STARTED | | ready |
+| DS-2 | Glossary | DeepSeek | NOT STARTED | | ready |
+| DS-3 | Reproduction guide | DeepSeek | NOT STARTED | | ready |
+| DS-4 | Router specification review | DeepSeek | NOT STARTED | | waits for M2.3 IMPLEMENTED |
+| DS-5 | Integration examples | DeepSeek | NOT STARTED | | waits for M3.1 REVIEWED |
+| DS-6 | Uniswap feedback draft | DeepSeek | NOT STARTED | | waits for M2.6 |
+
+## Blockers
+
+| ID | Blocker | Affects | Decision needed from |
+|---|---|---|---|
+| B1 | G2 (router measured frame under adversarial hooks) is unproven; it is the acceptance gate of M2.3 | M2.3 onward | none (engineering) |
+| B2 | G4 (gas envelope and cap values) is unmeasured | M2.4, cap constants | none (engineering) |
+| B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
+| B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
+| B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
+
+## Open questions
+
+| ID | Question | Owner | State |
+|---|---|---|---|
+| Q-001 | Mainnet path for the BUSL-1.1 meter before 2027-06-15: clean-room rewrite or licensor confirmation (D-004) | maintainer | open; testnet-only until resolved |
+| Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | open |
+| Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
+| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | open |
+| Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
+| Q-006 | Review resolver admin: keep with the maintainer or renounce after onboarding reviewers | maintainer (M3.2) | open |
+| Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
+| Q-008 | Native ETH pairs in a later version | Claude Code | deferred (v1 unsupported) |
+| Q-009 | Burn mechanism: lock in the vault (draft) or transfer to a burn address | Claude Code (M2.2) | open |
+| Q-010 | Meter fault proof that voids bounties of a faulty meter version (M2.7, optional) | Claude Code | deferred |
+
+## Test results
+
+Recorded results. Commands run from `contracts/`.
+
+| Date | Command | Result |
+|---|---|---|
+| 2026-12-04 | `forge build` | success (solc 0.8.26, via_ir) |
+| 2026-12-04 | `forge test` (default profile) | 46 passed, 0 failed: CurveMeterBoundsTest 11, CurveMeterDifferentialTest 35 (64 fuzz runs, 20 campaign batches of 25 cases, 3 negative controls, 11 deterministic cases) |
+| 2026-12-04 | `FOUNDRY_PROFILE=deep forge test --mt test_campaign_ -vv -j 4` | 20 passed, 0 failed; 100,000 cases in 21 min 11 s (see below) |
+
+Deep differential campaign, production `CurveMeter` (forge 1.9.0, 2026-12-04, 20 batches of 5,000 seeded cases):
+
+| Metric | Value |
+|---|---|
+| Cases / swaps attempted | 100,000 / 249,860 |
+| Compared (both succeeded) | 217,988 |
+| Amount mismatches / maximum difference | 0 / 0 wei |
+| Both reverted | 31,872 |
+| One-sided reverts (PoolManager only / meter only) | 0 / 0 |
+| Meter out of gas | 0 |
+| Full fills / partial fills | 150,624 / 67,364 |
+| Exact output attempted | 62,454 |
+| With protocol fee / dynamic-fee cases | 150,620 / 75,211 |
+| Swaps with crossings / total crossings / maximum in one swap | 64,366 / 231,428 / 65 |
+| Maximum steps in one swap | 6,944 |
+| Maximum meter gas in one swap | 51,881,035 |
+
+The generator and seeds are those of G1, so the counts reproduce the spike campaign exactly; the production meter agrees with the PoolManager on every compared swap. M1.2's acceptance threshold (at least 20,000 cases) is met.
+
+Negative controls (default profile, 150 cases each, perturbation applied between quote and swap):
+
+| Control | Compared | Detected |
+|---|---|---|
+| LP fee off by one | 318 | 216 mismatches, 1 one-sided revert |
+| Protocol fee changed after quote | 318 | 225 mismatches |
+| Liquidity added after quote | 323 | 200 mismatches |
+
+## Handoff log
+
+Template:
+
+```
+### YYYY-MM-DD, <agent>
+- Last completed: <task IDs and status>
+- Files changed: <paths>
+- Commits: <first hash>..<last hash>
+- Tests run: <commands and results>
+- Failures: <none, or description and seed>
+- Decisions made: <D-xxx or none>
+- Open questions: <Q-xxx>
+- Next task for Claude Code: <ID and first step>
+- Ready for Cursor: <IDs>
+- Ready for DeepSeek: <IDs>
+- Notes: <anything the next agent must know>
+```
+
+### 2026-12-04, Claude Code
+- Last completed: M0.1 COMPLETE, M0.2 COMPLETE, M1.1 TESTED, M1.2 TESTED.
+- Files changed: `.gitattributes`, `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `.hackathonos/project-context.md`, `docs/DECISIONS.md` (D-001 to D-017), `docs/DEPLOYMENTS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/feasibility/G1-curvemeter.md`, `docs/feasibility/G3-ensv2.md`, `research/feasibility/**` (archived spikes), `.gitmodules`, `contracts/lib/v4-core`, `contracts/foundry.toml`, `contracts/src/meter/CurveMeter.sol`, `contracts/test/utils/{SwapExecutor,FeeOnlyHook,MeterHarness}.sol`, `contracts/test/meter/{CurveMeterDifferential,CurveMeterBounds}.t.sol`, this file.
+- Commits: `3528c1d` .. the commit adding this entry (one file per commit).
+- Tests run: default profile 46/46 passed; deep campaign 20/20 batches, 100,000 cases, 0 mismatches (tables above).
+- Failures: two deterministic tests initially used an input larger than the available liquidity (partial fill where a full fill was asserted); test inputs corrected, meter unchanged.
+- Decisions made: D-017 (native ETH bonds, pull payouts); D-005 milestone reference corrected to M2.4.
+- Open questions: Q-001 to Q-010 above.
+- Next task for Claude Code: M2.1 AssayRegistry. First step: write `contracts/src/interfaces/IAssayRegistry.sol` from plan section 5.2, using `research/feasibility/g3/AssayRegistrySpike.sol` as the validated starting point (add `Registered` status, strikes, `recordViolation` restricted to the router, vault `isBonded` check, `recordsResolver`, `operatorOf`).
+- Ready for Cursor: M0.3 (CI), M0.4 (deployment checker), M2.3a (adversarial hook fixtures).
+- Ready for DeepSeek: DS-1, DS-2, DS-3.
+- Notes: `CurveMeter` is BUSL-1.1 (testnet only). Run forge from `contracts/`. The repository lives on a Windows drive under WSL; builds are slower than on a Linux filesystem. M1.1 and M1.2 move to REVIEWED in M2.6.
