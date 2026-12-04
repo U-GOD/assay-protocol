@@ -186,7 +186,7 @@ contract AssayRouterWorstCaseGasTest is RouterTestBase {
         IAssayRouter.GuardedSwap memory p = _params(key, true, amount);
         vm.prank(trader);
         g = gasleft();
-        (IAssayRouter.Outcome outcome,,) = capped.swap(p);
+        (IAssayRouter.Outcome outcome,,,) = capped.swap(p);
         g -= gasleft();
         assertEq(uint8(outcome), uint8(IAssayRouter.Outcome.Executed));
         assertLt(g, TX_GAS_LIMIT, "guarded swap exceeds the EIP-7825 transaction gas limit");
