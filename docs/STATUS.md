@@ -23,7 +23,7 @@ Last updated: 2026-12-04 by Claude Code.
 | M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
 | M2.5 | Core integration tests | Claude Code | TESTED | 2026-12-04 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3) |
-| M2.6 | Phase 2 security review | Claude Code | NOT STARTED | | ready (M2.5 tested) |
+| M2.6 | Phase 2 security review | Claude Code | BLOCKED | 2026-12-04 | `docs/reviews/M2.6-security-review.md`: F-01 Critical (honest hooks can be slashed via attacker pools); fixes await maintainer approval |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
 | M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
 | M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
@@ -45,6 +45,7 @@ Last updated: 2026-12-04 by Claude Code.
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
+| B6 | M2.6 finding F-01 (Critical): the router records violations for pools whose static LP fee exceeds the hallmark; anyone can slash honest hooks. Production fix awaits approval; F-02 guarantee wording awaits approval | deployment, M1.1 to M2.5 REVIEWED | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -59,10 +60,10 @@ Last updated: 2026-12-04 by Claude Code.
 | Q-006 | Review resolver admin: keep with the maintainer or renounce after onboarding reviewers | maintainer (M3.2) | open |
 | Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
 | Q-008 | Native ETH pairs in a later version | Claude Code | deferred (v1 unsupported) |
-| Q-009 | Burn mechanism: lock in the vault (draft) or transfer to a burn address | Claude Code (M2.2) | open |
+| Q-009 | Burn mechanism: lock in the vault (draft, implemented) or transfer to a burn address | maintainer | open; M2.6 found no security reason to change the locked counter |
 | Q-010 | Meter fault proof that voids bounties of a faulty meter version (M2.7, optional) | Claude Code | deferred |
 | Q-011 | Label squatting | maintainer | decided 2026-12-04: first come, first served, no reservation; labels are not proof of affiliation (D-019) |
-| Q-013 | Router lint: Solmate `SafeTransferLib` does not check that a token has code. Argued safe (PoolManager `settle` would see no payment and the unlock reverts); to be confirmed with a test in M2.6 | Claude Code (M2.6) | open |
+| Q-013 | Router lint: Solmate `SafeTransferLib` does not check that a token has code | Claude Code (M2.6) | closed 2026-12-04: not exploitable, demonstrated (`test_Q013_*`) |
 | Q-014 | Live-fork campaign against an archive RPC (the public endpoint serves only recent state). Not needed for G4, whose campaign ran on the hash-verified deployed bytecode | maintainer | optional |
 | Q-012 | A hook can behave honestly toward the router and differently on other paths, or depend on `tx.origin`/gas. Accepted v1 limitation (README section 11); revisit if a canary strategy can detect it | Claude Code | open |
 
@@ -202,3 +203,11 @@ Template:
 - Open questions: Q-009 (burn mechanism), Q-013, Q-014.
 - Next task for Claude Code: M2.6 Phase 2 security review (`docs/reviews/`), then M3.1 AssayResolver.
 - Ready for Cursor: M0.3, M0.4. Ready for DeepSeek: DS-1 to DS-4.
+
+### 2026-12-04, Claude Code (fifth entry: M2.6 review)
+- Reviewed commit: `98e9a6e` (clean, equal to `origin/main`). Baseline `forge test` 255 of 255.
+- Files changed: `docs/reviews/M2.6-security-review.md`, `contracts/test/review/M26Findings.t.sol`, `contracts/test/fixtures/hooks/GasStarvingBaitHook.sol`, `contracts/test/fixtures/tokens/NoOpTransferToken.sol`, this file. No production contract changed.
+- Tests run: `forge test --mc M26FindingsTest` 7 of 7 (F-tests pass while the weakness exists and must be inverted after fixes).
+- Findings: F-01 Critical (attacker-created pool with a static fee above the hallmark slashes an honest hook; attacker earns the bounty), F-02 Medium (guarantee wording broader than enforcement), F-03 Low (unbond/cancel dodges a pending report), F-04 Low (exact-output `amountIn` wrap), F-05 Low (reporter is always `msg.sender`). Q-013 and the gas-starvation question resolved as not exploitable, with tests.
+- Blocked on: maintainer approval of the F-01 production fix and of the F-02 wording (B6). Deployment is blocked.
+- Next task for Claude Code after approval: implement F-01 (router reason code and check), regression tests, then F-03 to F-05 as approved; re-run the review tests and move M1.1 to M2.5 to REVIEWED.
