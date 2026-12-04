@@ -17,6 +17,7 @@ interface IAssayRouter {
         address recipient;
         uint256 deadline;
         bytes hookData;
+        address reporter; // bounty recipient if a violation is recorded; zero means msg.sender (M2.6 F-05)
     }
 
     enum Outcome {
@@ -36,7 +37,8 @@ interface IAssayRouter {
         BaselinePartialFill, // the hook-free baseline itself cannot fill the amount (price limit or liquidity)
         SwapFailed, // PoolManager.swap reverted (hook revert, out of gas, invalid hook response, ...)
         ActualPartialFill, // the real swap did not fill the specified amount exactly
-        UnexpectedFailure // the measured frame failed without a recognized payload
+        UnexpectedFailure, // the measured frame failed without a recognized payload
+        PoolFeeAboveHallmark // the pool's static LP fee exceeds the hallmark's maxLpFeePips (M2.6 F-01)
     }
 
     /// @notice Evidence of a violation. Reproducible from the pre-swap state of the violation transaction.
@@ -74,12 +76,17 @@ interface IAssayRouter {
     /// @dev Produced by the measured frame when the specified side was not filled exactly.
     error MeasuredPartialFill();
 
+    /// @param amountIn Input currency paid by the trader (0 if the hook paid the whole input side).
+    /// @param amountOut Output currency delivered to the recipient.
+    /// @param inputRefund Input currency delivered to the recipient when a hook pays more than the whole input on an
+    ///        exact-output swap (then amountIn is 0); 0 otherwise (M2.6 F-04).
     event GuardedSwapExecuted(
         PoolId indexed poolId,
         address indexed hook,
         address indexed trader,
         uint256 amountIn,
         uint256 amountOut,
+        uint256 inputRefund,
         uint256 baselineAmount
     );
     event ViolationDetected(
@@ -87,7 +94,11 @@ interface IAssayRouter {
     );
     event ViolationRecordingFailed(address indexed hook, bytes32 evidenceHash);
 
+    /// @return outcome Executed, or ViolationRecorded (nothing moved; the hook was reported).
+    /// @return amountIn Input currency paid by the trader.
+    /// @return amountOut Output currency delivered to the recipient.
+    /// @return inputRefund Input currency delivered to the recipient (exact output where the hook overpays).
     function swap(GuardedSwap calldata params)
         external
-        returns (Outcome outcome, uint256 amountIn, uint256 amountOut);
+        returns (Outcome outcome, uint256 amountIn, uint256 amountOut, uint256 inputRefund);
 }
