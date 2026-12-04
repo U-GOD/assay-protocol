@@ -153,7 +153,6 @@ contract CurveMeterDifferentialTest is Test, Deployers {
             }
             manager.initialize(key, p0);
         }
-        PoolId id = key.toId();
 
         if (_rb(s, 0, 4) >= 2) {
             uint24 a = uint24(_rb(s, 0, 3) == 0 ? 1000 : _rb(s, 0, 1000));
