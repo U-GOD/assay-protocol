@@ -1,0 +1,110 @@
+# Architectural decision record
+
+Accepted decisions are binding on every agent (see `AGENTS.md` section 1). To change one, add a new entry with status `Proposed` that references the old one; only the architecture owner (Claude Code or the human maintainer) moves it to `Accepted` or `Rejected`. Never edit the substance of an accepted entry; supersede it.
+
+Entry format: ID, title, status, date, context, decision, consequences, evidence.
+
+---
+
+## D-001: v1 execution scope
+
+- Status: Accepted, 2026-12-04
+- Context: The feasibility assessment concluded Assay is viable only in a narrowed form.
+- Decision: v1 supports guarded **single-hop** swaps on Uniswap v4 pools whose currencies are both standard ERC-20 tokens, through `AssayRouter` only. Excluded: native ETH pairs, fee-on-transfer and rebasing tokens, multi-hop routes, custom-curve and aggregator hooks (they fail the full-fill rule and abort), and any protection for execution paths other than `AssayRouter`.
+- Consequences: Hooks remain free to behave differently toward other routers. Documentation must say so.
+- Evidence: `docs/feasibility/G1-curvemeter.md`, `docs/feasibility/G3-ensv2.md`.
+
+## D-002: Baseline definition
+
+- Status: Accepted, 2026-12-04
+- Decision: The baseline is the Uniswap v4 PoolManager concentrated-liquidity swap computation (`Pool.swap` amount logic) evaluated on pool state read at the start of the measured hop, with `lpFee` equal to the hallmark's declared `maxLpFeePips`, the protocol fee read from the pool's `slot0`, and the trader's `amountSpecified` and `sqrtPriceLimitX96`. State read: `slot0` (price, tick, protocol fee), active liquidity, tick-bitmap words, and `liquidityNet` of each crossed initialized tick, all through `extsload`.
+- Consequences: Fee growth and the protocol/LP fee split do not affect trader amounts and are not read. Exactness holds for the hook-free curve; the baseline makes no claim about what a hook "should" do beyond its declaration.
+- Evidence: G1 campaign, 217,988 compared swaps, 0 mismatches, maximum difference 0 wei.
+
+## D-003: Cost envelope metric
+
+- Status: Accepted, 2026-12-04
+- Decision: With a full fill, the trader's specified-side amount equals `amountSpecified` exactly (verified on 150,624 full fills), so all hook effects land on the unspecified side. The enforced bound is:
+  - exact input: `actualOut >= floor(baselineOut * (10_000 - maxExtraBps) / 10_000)`
+  - exact output: `actualIn <= ceil(baselineIn * (10_000 + maxExtraBps) / 10_000)`
+  where `maxExtraBps` is the hallmark value for the swap direction. Tolerance is zero beyond this rounding (rounding favors the hook by at most one unit, which can never create a false violation).
+- Consequences: Dynamic LP fees and hook-returned deltas are not distinguished; the bound is on total trader cost. The actual fee charged is available from the PoolManager `Swap` event for reporting.
+
+## D-004: CurveMeter licensing
+
+- Status: Accepted, 2026-12-04
+- Context: The meter's swap loop is derived from v4-core `src/libraries/Pool.sol`, licensed BUSL-1.1 with a Change Date of the earlier of 2027-06-15 or a date specified by the licensor, after which it converts to MIT. BUSL permits non-production use.
+- Decision: `contracts/src/meter/CurveMeter.sol` is licensed BUSL-1.1 and carries a header explaining the derivation. Deployments before the Change Date are testnet only. A mainnet deployment before then requires either a clean-room reimplementation with its own differential evidence or written confirmation from the licensor.
+- Consequences: The repository is MIT except this file. The README states this.
+
+## D-005: Bounded meter computation
+
+- Status: Accepted, 2026-12-04
+- Context: In G1, five swaps that traversed many empty tick-bitmap words exceeded a 30M gas cap inside the meter (about 7.5k gas per loop step through `extsload`). With the cap removed they matched exactly. Limiting initialized-tick crossings alone does not bound work.
+- Decision: `CurveMeter.quote` requires two non-zero caps, `maxSteps` (loop iterations, including steps that cross no initialized tick) and `maxCrossings` (initialized ticks crossed). Exceeding either reverts with a dedicated error. The router treats meter reverts, partial baseline fills, and out-of-gas conditions as **non-conforming**: the swap does not execute and nothing is recorded against the hook.
+- Consequences: Very large swaps or swaps toward extreme prices may be unsupported. Values for the caps are set by milestone M2.3 (gas characterization); until then tests pass explicit caps.
+
+## D-006: ENS integration architecture
+
+- Status: Accepted, 2026-12-04 (revisit only if a concrete need for tokenized hook names appears)
+- Decision: `AssayRegistry` implements the ENSv2 `IRegistry` read interface (`getSubregistry`, `getResolver`, `getParent`) directly and is the subregistry of the Assay parent `.eth` name. It does not subclass `PermissionedRegistry`, and hook names are not ERC-1155 tokens. `AssayResolver` is an ENSIP-10 extended resolver that computes all `assay.*` records from registry state. Assay uses minimal local interfaces for ENS contracts, verified against the live Sepolia deployment pinned in `docs/DEPLOYMENTS.md`; it does not import the ENS contracts repository.
+- Consequences: The Universal Resolver only calls `getResolver` and `getSubregistry` on a registry (verified in source and on a Sepolia fork), so resolution works. `findExactOwner` does not apply to hook names.
+- Evidence: G3 fork tests, 6 of 6 passing.
+
+## D-007: Suspension is an explicit status, never a null resolver
+
+- Status: Accepted, 2026-12-04
+- Context: G3 showed that if a suspended hook name's resolver is set to zero, the Universal Resolver falls back to the nearest ancestor resolver, which in the test served a stale `active` record.
+- Decision: A registered hook label always resolves to `AssayResolver`. Suspension and revocation are expressed as `assay.status` = `suspended` / `revoked` with the hallmark withheld (`assay.hallmark` empty, `data(assay.hallmark)` empty). The parent name's resolver is also `AssayResolver`, and it returns no Assay records for unregistered or deeper names.
+- Consequences: "Fail closed" means Assay-aware clients that check status refuse the hook. It does not disable the hook anywhere else.
+
+## D-008: Critical path reads the registry directly
+
+- Status: Accepted, 2026-12-04
+- Decision: `AssayRouter` reads status, active hallmark and pinned code hash from `AssayRegistry` storage through one view call keyed by hook address. The Universal Resolver is used for discovery and publication only.
+- Evidence: on the fork, the registry read cost about 16.3k gas versus about 114.7k for one Universal Resolver text lookup (both warm).
+
+## D-009: Ownership of the Assay parent name
+
+- Status: Accepted, 2026-12-04
+- Decision: The parent `.eth` name is registered with `AssayRegistry` as its owner, so no externally owned account can change its subregistry or resolver. `AssayRegistry` implements `onERC1155Received`.
+- Open: renewal. The live `ETHRegistrar` source at `0f10caf` shows no public renewal function, and the renewal path for a contract-held name is unverified (STATUS open question Q-002). The registration duration and renewal design must be resolved before the live Sepolia deployment.
+
+## D-010: Hook binding and code identity
+
+- Status: Accepted, 2026-12-04
+- Decision: A hook may be registered only by a "namer" of the hook, using the same rule as ENSv2 `AccountNamerLib.isNamer`: the hook address itself, its `Ownable.owner()`, or an address for which `IContractNamer.isContractNamer` returns true. One hook maps to one label and one label to one hook. The registering address becomes the operator permanently; later changes to the hook's `Ownable` owner do not move accountability. The hook's runtime code hash is pinned at registration and checked by the router on every guarded swap.
+- Open: detection of proxies and `DELEGATECALL`-based hooks at registration (STATUS Q-003). Until resolved, the code-hash pin is the only code-identity control, and proxies are documented as unsupported.
+
+## D-011: Slashing requires a clean, complete measurement
+
+- Status: Accepted, 2026-12-04
+- Decision: A violation is recorded only when all of the following hold: single hop; hook status Active; code hash matches; baseline computed within caps with a full fill; the real swap returned normally with a full fill on the specified side; the envelope check in D-003 failed. Every other failure mode (hook revert, out of gas, cap exceeded, partial fill, unexpected state) aborts the swap without recording anything.
+- Consequences: The router never interprets revert data from the hook or the PoolManager as evidence. Only the router's own measured frame can produce a violation result.
+
+## D-012: Bond semantics
+
+- Status: Accepted, 2026-12-04
+- Decision: The bond is a deterrent and bounty source, not insurance. Measured violations are reverted, so guarded traders lose nothing that needs compensation. On a recorded violation the whole bond is frozen; the reporter's bounty is capped (a fixed fraction of the bond, parameter set in M3.1); the remainder is burned, never paid to the protocol or returned to the operator. Unbonding requires a delay at least as long as the hallmark loosening timelock.
+- Consequences: Self-reporting by an operator can recover at most the bounty cap.
+
+## D-013: Reverse naming is optional
+
+- Status: Accepted, 2026-12-04
+- Decision: Canonical binding is the registry's own hook-to-label mapping plus the client check in the resolver specification. Setting a hook's ENS primary name through the live reverse adapters is optional and for display. G3 showed the round trip works with the live adapters.
+
+## D-014: One file per commit
+
+- Status: Accepted, 2026-12-04
+- Decision: Every commit changes exactly one file. See `AGENTS.md` section 14.
+
+## D-015: Repository layout and toolchain
+
+- Status: Accepted, 2026-12-04
+- Decision: The Foundry project lives in `contracts/` with its own `foundry.toml`. Solidity 0.8.26, EVM cancun, `via_ir = true`. Uniswap `v4-core` is a git submodule at `contracts/lib/v4-core`, pinned to `bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6` (the commit G1 was validated against). forge-std, solmate and OpenZeppelin are taken from v4-core's nested submodules through remappings.
+
+## D-016: Hallmark change rules
+
+- Status: Accepted, 2026-12-04
+- Decision: A proposed hallmark is a tightening if and only if every enforced field is less than or equal to the active value; it then applies immediately. Any other change, including a mixed change, is a loosening and becomes active only after `HALLMARK_TIMELOCK`. Promotion of a matured pending hallmark is lazy: `activeHallmark(hook)` returns the pending value once its activation time has passed, so the active hallmark at any block is deterministic. Proposing a loosening while another is pending replaces it and restarts the timelock. A tightening applies immediately and cancels any pending loosening.
+- Evidence: G3 `test_permissions_and_timelock`.
