@@ -102,7 +102,8 @@ abstract contract RouterTestBase is Test, Deployers {
             limitAmount: amountSpecified < 0 ? 0 : type(uint256).max,
             recipient: recipient,
             deadline: block.timestamp + 1 hours,
-            hookData: ""
+            hookData: "",
+            reporter: address(0)
         });
     }
 
@@ -111,7 +112,7 @@ abstract contract RouterTestBase is Test, Deployers {
         returns (IAssayRouter.Outcome outcome, uint256 amountIn, uint256 amountOut)
     {
         vm.prank(trader);
-        return router.swap(p);
+        (outcome, amountIn, amountOut,) = router.swap(p);
     }
 
     function _bal(Currency c, address who) internal view returns (uint256) {
