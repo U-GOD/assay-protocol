@@ -120,9 +120,9 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 
 ## D-018: Meter cap values
 
-- Status: Accepted provisionally by the maintainer, 2026-12-04. Not final until the Sepolia fork validation and the worst-case gas analysis (M2.4) are complete.
+- Status: Accepted provisionally by the maintainer, 2026-12-04; final on 2026-12-04 after M2.4 (`docs/feasibility/G4-gas-and-caps.md`): the meter matched the deployed Sepolia PoolManager in 10,000 cases with no mismatch, and the worst case at the caps was measured.
 - Context: `AssayRouterGasTest` (cold reads, one measured call per test) measured: small swap (2 steps) 134.8k plain versus 202.4k guarded (+67.6k); 43 steps and 40 crossings 1.373M versus 1.702M (+329k); 158 steps and no crossings 1.010M versus 1.799M (+789k). The meter alone costs about 34k for 2 steps and about 6.7k per additional step with cold reads; a crossing adds one `liquidityNet` read. In the G1 campaign, swaps on tick spacing 60 or more needed few steps; step counts in the thousands came only from tick spacing 1 to 10 combined with price moves across most of the tick range.
-- Decision (proposed): `maxSteps = 256` and `maxCrossings = 64`, passed to the `AssayRouter` constructor. 256 steps let a tick-spacing-1 swap move about 65,000 ticks. Worst-case meter cost is about 34k + 256 x 6.7k + 64 x 2.6k, roughly 1.9M gas, on top of the swap itself.
+- Decision: `maxSteps = 256` and `maxCrossings = 64`, passed to the `AssayRouter` constructor. 256 steps let a tick-spacing-1 swap move about 65,000 ticks. A capped quote reads at most 2 + 256 + 64 = 322 storage slots. Measured worst case (every read cold): meter 1,947,527 gas; guarded swap 4,666,228 gas, of which 1,364,268 is added to the plain swap; about 28% of the EIP-7825 per-transaction limit of 16,777,216. (The earlier estimate of 64 x 2.6k per crossing was low; a crossing costs about 3.7k on top of its step.)
 - Consequences: Swaps above either cap are non-conforming and abort with `StepLimitExceeded` or `CrossingLimitExceeded`; nothing is recorded. Integrators should split such swaps. The values are constructor arguments, so a deployment can choose others without code changes.
 
 ## D-019: Hook labels are first come, first served
