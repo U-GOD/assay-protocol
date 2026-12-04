@@ -17,11 +17,11 @@ Last updated: 2026-12-04 by Claude Code.
 | M1.1 | CurveMeter | Claude Code | TESTED | 2026-12-04 | `contracts/src/meter/CurveMeter.sol`; review pending (M2.6) |
 | M1.2 | CurveMeter differential and bounds suites | Claude Code | TESTED | 2026-12-04 | see "Test results" below |
 | M1.3 | Meter coverage extension | Cursor | NOT STARTED | | waits for M1.2 REVIEWED |
-| M2.1 | AssayRegistry | Claude Code | IN PROGRESS | 2026-12-04 | claimed by Claude Code |
+| M2.1 | AssayRegistry | Claude Code | TESTED | 2026-12-04 | 50 tests; review in M2.6 |
 | M2.2 | BondVault | Claude Code | NOT STARTED | | |
-| M2.3a | Adversarial hook fixtures | Cursor | NOT STARTED | | ready (depends on M1.2) |
-| M2.3 | AssayRouter and G2 gate | Claude Code | NOT STARTED | | |
-| M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | NOT STARTED | | |
+| M2.3a | Adversarial hook fixtures | Claude Code (reassigned from Cursor) | TESTED | 2026-12-04 | `contracts/test/fixtures/`; exercised by the G2 suite |
+| M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
+| M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | IN PROGRESS | 2026-12-04 | local gas measured, caps proposed (D-018); fork equivalence not started (needs `SEPOLIA_RPC_URL`) |
 | M2.5 | Core integration tests | Claude Code | NOT STARTED | | |
 | M2.6 | Phase 2 security review | Claude Code | NOT STARTED | | |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
@@ -33,7 +33,7 @@ Last updated: 2026-12-04 by Claude Code.
 | DS-1 | Specification consistency check | DeepSeek | NOT STARTED | | ready |
 | DS-2 | Glossary | DeepSeek | NOT STARTED | | ready |
 | DS-3 | Reproduction guide | DeepSeek | NOT STARTED | | ready |
-| DS-4 | Router specification review | DeepSeek | NOT STARTED | | waits for M2.3 IMPLEMENTED |
+| DS-4 | Router specification review | DeepSeek | NOT STARTED | | ready (M2.3 implemented) |
 | DS-5 | Integration examples | DeepSeek | NOT STARTED | | waits for M3.1 REVIEWED |
 | DS-6 | Uniswap feedback draft | DeepSeek | NOT STARTED | | waits for M2.6 |
 
@@ -41,8 +41,8 @@ Last updated: 2026-12-04 by Claude Code.
 
 | ID | Blocker | Affects | Decision needed from |
 |---|---|---|---|
-| B1 | G2 (router measured frame under adversarial hooks) is unproven; it is the acceptance gate of M2.3 | M2.3 onward | none (engineering) |
-| B2 | G4 (gas envelope and cap values) is unmeasured | M2.4, cap constants | none (engineering) |
+| B1 | Resolved 2026-12-04: G2 passed locally (see "G2 gate" below). Remaining: rerun against the real `BondVault` (M2.5) and the deployed PoolManager (M2.4) | | |
+| B2 | Partly resolved: gas measured locally and caps proposed (D-018). Remaining: fork measurement against the deployed PoolManager and maintainer acceptance of D-018 | M2.4 | maintainer (D-018) |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
@@ -54,13 +54,15 @@ Last updated: 2026-12-04 by Claude Code.
 | Q-001 | Mainnet path for the BUSL-1.1 meter before 2027-06-15: clean-room rewrite or licensor confirmation (D-004) | maintainer | open; testnet-only until resolved |
 | Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | open |
 | Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
-| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | open |
+| Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4), maintainer | proposed: 256 and 64 (D-018) |
 | Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
 | Q-006 | Review resolver admin: keep with the maintainer or renounce after onboarding reviewers | maintainer (M3.2) | open |
 | Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
 | Q-008 | Native ETH pairs in a later version | Claude Code | deferred (v1 unsupported) |
 | Q-009 | Burn mechanism: lock in the vault (draft) or transfer to a burn address | Claude Code (M2.2) | open |
 | Q-010 | Meter fault proof that voids bounties of a faulty meter version (M2.7, optional) | Claude Code | deferred |
+| Q-011 | Label squatting: any namer can claim any free label, including names that imitate well-known projects. Accept (first come, first served) or add a reservation mechanism? | maintainer | open |
+| Q-012 | A hook can behave honestly toward the router and differently on other paths, or depend on `tx.origin`/gas. Accepted v1 limitation (README section 11); revisit if a canary strategy can detect it | Claude Code | open |
 
 ## Test results
 
@@ -90,6 +92,40 @@ Deep differential campaign, production `CurveMeter` (forge 1.9.0, 2026-12-04, 20
 | Maximum meter gas in one swap | 51,881,035 |
 
 The generator and seeds are those of G1, so the counts reproduce the spike campaign exactly; the production meter agrees with the PoolManager on every compared swap. M1.2's acceptance threshold (at least 20,000 cases) is met.
+
+### G2 gate (2026-12-04, `forge test --mc AssayRouterAdversarialTest`)
+
+16 of 16 passed. Router tested against `MockBondVault`.
+
+| Fixture | Expected | Observed |
+|---|---|---|
+| BaitHook, 50 bps `afterSwap` fee, declared 10 bps, exact input and exact output | violation, nothing moved | violation recorded; pool price, trader, recipient and PoolManager balances unchanged; evidence exact (bound = floor(B x 0.999), actual = B - floor(B x 0.005)) |
+| FeeOnlyHook override 1% against a declared 0.3% maximum | violation | violation recorded, nothing moved |
+| InHookSandwichHook (front-runs 50e18, trader 5e18) | violation | violation recorded; the hook's own trades also undone |
+| CustomCurveHook at a 1:2 rate | violation | violation recorded |
+| BaitHook 5 bps within 10 bps; honest dynamic fee 0.2% under 0.3% with 0 bps tolerance; CustomCurveHook at 1:1 | execute | executed, nothing recorded |
+| GasBurnerHook | non-conforming | `NonConforming(SwapFailed)`, nothing recorded |
+| ReturnBombHook (200 kB revert data) | non-conforming, cheap | `NonConforming(SwapFailed)`; router returns 36 bytes; 308k gas in total |
+| FakeViolationHook (exact `AssayViolation` payload) | not recorded | `NonConforming(SwapFailed)`, nothing recorded |
+| PartialFillHook | non-conforming | `NonConforming(ActualPartialFill)`, nothing recorded |
+| ReentrantHook (swap, unlockCallback, measuredHop) | all re-entries fail | 3 attempts, 0 successes; swap executed |
+| ReentrantToken (re-enters `swap` during settlement) | re-entry fails | attempts > 0, 0 successes; swap executed |
+| Registry recording reverts | nothing moved | `ViolationRecordingFailed` emitted, nothing moved |
+| Hook code replaced after registration | not guardable | `HookNotGuardable(CodeHashMismatch)` |
+
+Boundary fuzz (`AssayRouterInvariantTest`, deep profile, 5,000 runs): for a hook fee of 0 to 200 bps and a declared tolerance of 0 to 200 bps, both directions, exact input and output, the router's outcome equals the arithmetic prediction from the bit-exact baseline in every run; on violation no trader balance moved.
+
+Functional (`AssayRouterTest`, 22 tests): guarded execution of an honest hook pays and delivers exactly the amounts of a plain PoolManager swap in all four direction and amount modes.
+
+### Gas (2026-12-04, `forge test --mc AssayRouterGasTest -vv`, cold reads, local PoolManager)
+
+| Scenario | Steps / crossings | Plain swap | Guarded swap | Overhead | Meter alone |
+|---|---|---|---|---|---|
+| small (tick spacing 60) | 2 / 0 | 134,833 | 202,443 | 67,610 | 34,148 |
+| crossings (tick spacing 60) | 43 / 40 | 1,373,403 | 1,702,077 | 328,674 | 371,807 |
+| steps (tick spacing 1, 40,000 ticks) | 158 / 0 | 1,010,002 | 1,798,955 | 788,953 | 1,058,944 |
+
+`guardView` costs about 21.5k gas warm (includes `vault.isBonded`). Cap proposal and rationale: D-018.
 
 Negative controls (default profile, 150 cases each, perturbation applied between quote and swap):
 
@@ -130,3 +166,16 @@ Template:
 - Ready for Cursor: M0.3 (CI), M0.4 (deployment checker), M2.3a (adversarial hook fixtures).
 - Ready for DeepSeek: DS-1, DS-2, DS-3.
 - Notes: `CurveMeter` is BUSL-1.1 (testnet only). Run forge from `contracts/`. The repository lives on a Windows drive under WSL; builds are slower than on a Linux filesystem. M1.1 and M1.2 move to REVIEWED in M2.6.
+
+### 2026-12-04, Claude Code (second entry)
+- Last completed: M2.1 TESTED; M2.3a and M2.3 TESTED (G2 gate passed against a mock vault); M2.4 IN PROGRESS (local gas measured, caps proposed).
+- Files changed: `contracts/src/interfaces/{IENSv2Registry,IBondVault,IAssayRegistry,IAssayRouter}.sol`, `contracts/src/registry/AssayRegistry.sol`, `contracts/src/router/AssayRouter.sol`, `contracts/test/utils/{NamerStubs,MockBondVault}.sol`, `contracts/test/registry/AssayRegistry.t.sol`, `contracts/test/fixtures/hooks/*.sol` (8), `contracts/test/fixtures/tokens/ReentrantToken.sol`, `contracts/test/router/{RouterTestBase,AssayRouter.t,AssayRouterAdversarial.t,AssayRouterInvariant.t,AssayRouterGas.t}.sol`, `docs/IMPLEMENTATION_PLAN.md`, `docs/DECISIONS.md`, `AGENTS.md`, `README.md`, this file.
+- Commits: `1d66c8c` .. the commit adding this entry.
+- Tests run: `forge test` 144 of 144 passed (7 suites); registry hallmark fuzz 5,000 runs and router boundary fuzz 5,000 runs under the deep profile.
+- Failures: test-only. Under `via_ir`, a test contract's `block.timestamp` read can be reused or reordered across `vm.warp`; registry tests now compute times from a constant `T0`. Two deterministic meter tests had wrong inputs earlier (recorded in the first entry).
+- Decisions made: D-001 amended (custom curves are measured, not excluded); D-018 proposed (caps 256 steps, 64 crossings). M2.3a reassigned to Claude Code; router moved ahead of the vault.
+- Open questions: Q-004 (D-018 acceptance), Q-011 (label squatting), Q-012 (path-dependent hook behavior).
+- Next task for Claude Code: M2.4 fork run: `contracts/test/fork/DeployedPoolManagerEquivalence.t.sol`, creating fresh pools on the deployed Sepolia PoolManager at a pinned block and comparing CurveMeter with real swaps (needs `SEPOLIA_RPC_URL`). Then M2.2 BondVault.
+- Ready for Cursor: M0.3 (CI), M0.4 (deployment checker). M2.3a is no longer available.
+- Ready for DeepSeek: DS-1, DS-2, DS-3, DS-4 (router specification review).
+- Notes: test-writing rule for all agents: do not read `block.timestamp` in a test contract after `vm.warp` under via_ir; compute times from constants. Router tests use hooks that register themselves (the namer rule allows an account to name itself).
