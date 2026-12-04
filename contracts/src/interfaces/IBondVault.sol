@@ -35,12 +35,13 @@ interface IBondVault {
     event Withdrawn(address indexed hook, address indexed operator, uint256 amount);
     event Frozen(address indexed hook, address indexed reporter, uint256 amount);
     event Settled(address indexed hook, address indexed reporter, uint256 bounty, uint256 burned);
-    event Claimed(address indexed account, uint256 amount);
+    event Claimed(address indexed account, address indexed to, uint256 amount);
 
     /// @notice Deposit or top up the bond of `hook`. Operator only.
     function bond(address hook) external payable;
 
-    /// @notice Start the unbonding delay. While unbonding, the hook is not bonded.
+    /// @notice Start the unbonding delay. The bond keeps counting toward `isBonded`, and can still be frozen, until
+    ///         the delay has passed and it becomes withdrawable (M2.6 F-03).
     function beginUnbond(address hook) external;
 
     /// @notice Cancel unbonding.
@@ -58,7 +59,11 @@ interface IBondVault {
     /// @notice Pull the caller's credited bounties.
     function claim() external;
 
-    /// @return true when the bond is at least the minimum, not unbonding and not frozen.
+    /// @notice Pull the caller's credited bounties to `to` (for reporters that cannot receive ETH themselves).
+    function claimTo(address to) external;
+
+    /// @return true when the bond is at least the minimum, not frozen, and not yet withdrawable (not unbonding, or
+    ///         unbonding with the delay still running).
     function isBonded(address hook) external view returns (bool);
 
     /// @notice The bond record of `hook`.
