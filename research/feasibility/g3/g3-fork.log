@@ -1,0 +1,36 @@
+No files changed, compilation skipped
+
+Ran 6 tests for test/G3Fork.t.sol:G3ForkTest
+[PASS] test_e2e_namespace_binding_resolution_suspension() (gas: 5635996)
+Logs:
+  hook.text(assay.hook) 0xea67e7f7dea7914487f51539581680092f790921
+  gas guardView (warm, fork) 16292
+  gas URv2 text resolve (warm, fork) 116777
+
+[PASS] test_fakeNamesDistinguishable() (gas: 4466963)
+Logs:
+  findParentRegistry(forged) 0x0000000000000000000000000000000000000000
+
+[PASS] test_permissions_and_timelock() (gas: 5123405)
+[PASS] test_reverseAdapters_onFork() (gas: 3968370)
+Logs:
+  stranger DefaultReverseRegistrarAdapter.setName REVERTED (expected)
+  0x0d1b7e4e00000000000000000000000049052147f5d97a723debdf07680fffadad29a5dc
+  operator ReverseRegistrarAdapter.claim SUCCEEDED, reverse node:
+  0x5cc8616b4cd0fbe0b5393fe2a6658833419ef7f6fb7fd622dbb193d8718f03a5
+  operator DefaultReverseRegistrarAdapter.setName SUCCEEDED
+  URv2.reverse(hook, 60) primary name: bait.assayg3rev.eth
+    resolver / reverseResolver 0x2e234DAe75C793f67A35089C9d99245E1C58470b 0x322B7581cA210a69c6D0e0D7c88a7688D2789Cb0
+
+[PASS] test_reviewResolver_perKeyRoles() (gas: 5170354)
+[PASS] test_variant_nullResolver_fallsBackToAncestor() (gas: 4131860)
+Logs:
+  VARIANT: status after suspension when child resolver is nulled: active
+
+Suite result: ok. 6 passed; 0 failed; 0 skipped; finished in 2.85s (3.08s CPU time)
+
+Ran 1 test suite in 2.86s (2.85s CPU time): 6 tests passed, 0 failed, 0 skipped (6 total tests)
+
+real	0m4.958s
+user	0m0.377s
+sys	0m0.217s
