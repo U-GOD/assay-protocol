@@ -103,6 +103,17 @@ contract BondVaultHandler is Test {
         } catch {}
     }
 
+    function claimTo(uint256 r, uint256 t) external {
+        calls["claimTo"]++;
+        address who = reporters[r % reporters.length];
+        address to = reporters[t % reporters.length];
+        uint256 amount = vault.claimable(who);
+        vm.prank(who);
+        try vault.claimTo(to) {
+            ghostClaimed += amount;
+        } catch {}
+    }
+
     function warp(uint256 dt) external {
         calls["warp"]++;
         time += bound(dt, 1, 4 days);
@@ -185,12 +196,14 @@ contract BondVaultInvariantTest is Test {
         assertEq(vault.burned(), handler.ghostBurned(), "burned counter");
     }
 
-    /// A bond counts toward isBonded exactly when it meets the minimum and is neither unbonding nor frozen.
+    /// A bond counts toward isBonded exactly when it meets the minimum, is not frozen and is not yet withdrawable
+    /// (M2.6 F-03).
     function invariant_isBondedDefinition() public view {
         for (uint256 i; i < handler.hooksLength(); i++) {
             address h = handler.hooks(i);
             IBondVault.Bond memory b = vault.bondOf(h);
-            assertEq(vault.isBonded(h), b.amount >= vault.MIN_BOND() && b.unbondingAt == 0 && b.frozenAt == 0);
+            bool withdrawable = b.unbondingAt != 0 && handler.time() >= uint256(b.unbondingAt) + vault.UNBOND_DELAY();
+            assertEq(vault.isBonded(h), b.amount >= vault.MIN_BOND() && b.frozenAt == 0 && !withdrawable);
             if (b.frozenAt == 0) assertEq(b.reporter, address(0));
         }
     }
