@@ -196,7 +196,12 @@ contract BondVaultTest is Test {
         assertTrue(vault.isBonded(hook));
         vm.prank(operator);
         vault.beginUnbond(hook);
-        assertFalse(vault.isBonded(hook), "unbonding is not bonded");
+        // M2.6 F-03: an unbonding bond counts until it becomes withdrawable.
+        assertTrue(vault.isBonded(hook), "unbonding counts while the delay runs");
+        vm.warp(T0 + 3 days - 1);
+        assertTrue(vault.isBonded(hook), "one second before withdrawable");
+        vm.warp(T0 + 3 days);
+        assertFalse(vault.isBonded(hook), "withdrawable is not bonded");
         vm.prank(operator);
         vault.cancelUnbond(hook);
         assertTrue(vault.isBonded(hook));
@@ -209,7 +214,9 @@ contract BondVaultTest is Test {
         vm.prank(operator);
         vault.beginUnbond(hook);
         _bond(1 ether);
-        assertEq(vault.bondOf(hook).unbondingAt, T0);
+        assertEq(vault.bondOf(hook).unbondingAt, T0, "a top-up does not restart or cancel unbonding");
+        assertTrue(vault.isBonded(hook));
+        vm.warp(T0 + 3 days);
         assertFalse(vault.isBonded(hook));
     }
 
@@ -425,7 +432,7 @@ contract BondVaultTest is Test {
 
         uint256 before = reporter.balance;
         vm.expectEmit(address(vault));
-        emit IBondVault.Claimed(reporter, 0.2 ether);
+        emit IBondVault.Claimed(reporter, reporter, 0.2 ether);
         vm.prank(reporter);
         vault.claim();
         assertEq(reporter.balance - before, 0.2 ether);
@@ -554,5 +561,178 @@ contract BondVaultTest is Test {
         op.withdraw();
         assertEq(vault.bondOf(op.hook()).amount, 1 ether);
         assertEq(vault.totalBonded(), 1 ether);
+    }
+
+    // ------------------------------------------------------------------
+    // M2.6 F-03: unbonding cannot be used to dodge a report
+    // ------------------------------------------------------------------
+
+    function _violate() internal {
+        vm.prank(router);
+        registry.recordViolation(hook, reporter, bytes32("e"));
+    }
+
+    function _activeAndBonded(uint256 amount) internal {
+        _bond(amount);
+        vm.prank(operator);
+        registry.activate(hook);
+    }
+
+    function test_F03_beginUnbond_thenViolation_freezes() public {
+        _activeAndBonded(1 ether);
+        vm.prank(operator);
+        vault.beginUnbond(hook);
+        assertTrue(vault.isBonded(hook), "still guardable");
+        _violate();
+        assertEq(vault.bondOf(hook).frozenAt, T0);
+        vm.warp(T0 + 3 days);
+        vm.prank(operator);
+        vm.expectRevert(IBondVault.BondFrozen.selector);
+        vault.withdraw(hook);
+    }
+
+    function test_F03_beginCancel_thenViolation_freezes() public {
+        _activeAndBonded(1 ether);
+        vm.startPrank(operator);
+        vault.beginUnbond(hook);
+        vault.cancelUnbond(hook);
+        vm.stopPrank();
+        _violate();
+        assertEq(vault.bondOf(hook).frozenAt, T0);
+        assertEq(vault.bondOf(hook).amount, 1 ether);
+    }
+
+    function test_F03_beginUnbond_thenWithdraw_afterDelay() public {
+        _activeAndBonded(1 ether);
+        vm.prank(operator);
+        vault.beginUnbond(hook);
+        vm.warp(T0 + 3 days);
+        uint256 before = operator.balance;
+        vm.prank(operator);
+        vault.withdraw(hook);
+        assertEq(operator.balance - before, 1 ether);
+        assertFalse(vault.isBonded(hook));
+    }
+
+    /// A violation in each unbonding state: reportable (frozen) at every instant before the bond is withdrawable.
+    function test_F03_violationInEveryUnbondingState() public {
+        uint256[4] memory offsets = [uint256(0), 1 days, 3 days - 1, 3 days];
+        for (uint256 i; i < offsets.length; i++) {
+            uint256 snap = vm.snapshotState();
+            _activeAndBonded(1 ether);
+            vm.prank(operator);
+            vault.beginUnbond(hook);
+            vm.warp(T0 + offsets[i]);
+            (,,, bool bonded) = registry.guardView(hook);
+            if (offsets[i] < 3 days) {
+                assertTrue(bonded, "guardable while the delay runs");
+                _violate();
+                assertEq(vault.bondOf(hook).frozenAt, T0 + offsets[i], "frozen");
+            } else {
+                // Withdrawable: no longer guardable, so the router refuses the swap before measuring anything.
+                assertFalse(bonded, "not guardable once withdrawable");
+            }
+            vm.revertToState(snap);
+        }
+    }
+
+    function test_F03_violationAfterWithdrawal_isNoOp() public {
+        _activeAndBonded(1 ether);
+        vm.prank(operator);
+        vault.beginUnbond(hook);
+        vm.warp(T0 + 3 days);
+        vm.prank(operator);
+        vault.withdraw(hook);
+        vm.prank(address(registry));
+        vault.onViolation(hook, reporter); // empty bond: unchanged
+        assertEq(vault.bondOf(hook).frozenAt, 0);
+    }
+
+    function test_F03_legitimateCancelThenWithdrawRestartsDelay() public {
+        _activeAndBonded(1 ether);
+        vm.prank(operator);
+        vault.beginUnbond(hook);
+        vm.warp(T0 + 1 days);
+        vm.prank(operator);
+        vault.cancelUnbond(hook);
+        assertTrue(vault.isBonded(hook));
+        vm.prank(operator);
+        vault.beginUnbond(hook);
+        vm.warp(T0 + 4 days - 1);
+        assertTrue(vault.isBonded(hook));
+        vm.warp(T0 + 4 days);
+        vm.prank(operator);
+        vault.withdraw(hook);
+        assertEq(vault.bondOf(hook).amount, 0);
+    }
+
+    // ------------------------------------------------------------------
+    // M2.6 F-05: claimTo
+    // ------------------------------------------------------------------
+
+    function _settledBountyFor(address rep) internal {
+        _activeAndBonded(1 ether);
+        vm.prank(router);
+        registry.recordViolation(hook, rep, bytes32("e"));
+        vm.warp(T0 + 1 days);
+        vault.settle(hook);
+    }
+
+    function test_F05_claimTo_paysRecipientOnce() public {
+        _settledBountyFor(reporter);
+        address payee = makeAddr("payee");
+        vm.expectEmit(address(vault));
+        emit IBondVault.Claimed(reporter, payee, 0.2 ether);
+        vm.prank(reporter);
+        vault.claimTo(payee);
+        assertEq(payee.balance, 0.2 ether);
+        vm.prank(reporter);
+        vm.expectRevert(IBondVault.NothingToClaim.selector);
+        vault.claimTo(payee);
+        vm.prank(reporter);
+        vm.expectRevert(IBondVault.NothingToClaim.selector);
+        vault.claim();
+        assertEq(address(vault).balance, _accounted());
+    }
+
+    function test_F05_claimTo_zeroAddressRejected() public {
+        _settledBountyFor(reporter);
+        vm.prank(reporter);
+        vm.expectRevert(IBondVault.InvalidAddress.selector);
+        vault.claimTo(address(0));
+    }
+
+    function test_F05_onlyTheReporterCanClaim() public {
+        _settledBountyFor(reporter);
+        vm.prank(stranger);
+        vm.expectRevert(IBondVault.NothingToClaim.selector);
+        vault.claimTo(stranger);
+        assertEq(vault.claimable(reporter), 0.2 ether);
+    }
+
+    function test_F05_contractReporterThatRejectsEth_claimsTo() public {
+        (ReentrantOperator op,) = _contractOperator("rep");
+        op.setMode(ReentrantOperator.Mode.RejectAll);
+        _settledBountyFor(address(op));
+        vm.prank(address(op));
+        vm.expectRevert(IBondVault.TransferFailed.selector);
+        vault.claim();
+        address payee = makeAddr("payee");
+        vm.prank(address(op));
+        vault.claimTo(payee);
+        assertEq(payee.balance, 0.2 ether);
+    }
+
+    function test_F05_claimTo_reentrancyBlocked() public {
+        // The recipient re-enters claim when paid; the lock refuses it and the recipient swallows the failure.
+        (ReentrantOperator op,) = _contractOperator("rep");
+        _settledBountyFor(reporter);
+        op.setMode(ReentrantOperator.Mode.Claim);
+        op.setSwallow(true);
+        vm.prank(reporter);
+        vault.claimTo(address(op));
+        assertTrue(op.reentered());
+        assertEq(op.reentryError(), abi.encodeWithSelector(IBondVault.Reentrancy.selector));
+        assertEq(address(op).balance - 10 ether, 0.2 ether, "paid once");
     }
 }
