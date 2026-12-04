@@ -27,7 +27,7 @@ contract CurveMeterBoundsTest is Test, Deployers {
     SwapExecutor internal executor;
     PoolId internal id;
 
-    function setUp() public {
+    function setUp() public virtual {
         deployFreshManagerAndRouters();
         (currency0, currency1) = deployMintAndApprove2Currencies();
         meter = new MeterHarness();
