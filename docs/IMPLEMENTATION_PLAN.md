@@ -127,6 +127,7 @@ There are no other cross-contract calls. Deployment wires the addresses once; no
 - Hook names: `<label>.<parent>.eth`, leaves in `AssayRegistry` (D-006).
 - Records: computed by `AssayResolver` (section 5.5). Explicit status, never a null resolver (D-007).
 - Canonical check for clients: `UniversalHelper.findParentRegistry(name) == AssayRegistry`, `AssayRegistry.hookOfLabel(label) == addr(name)`.
+- Labels are first come, first served (D-019). A label is not proof of affiliation or authenticity; identity is the full ENS name plus the registered hook address. The SDK (5.7) and any interface (M5.5) must state this and show the hook address and the canonical-check result next to every name.
 - Reviewers: shared live `PermissionedResolver` proxy; each reviewer gets `setText` rights on `assay.review.<reviewerId>` through `grantSetterRoles`.
 - Agent records (ENSIP-25 `agent-registration[...]`, ENSIP-26 `agent-context`, `agent-endpoint[...]`, ENSIP-28 `accounts[...]`, ENSIP-31 `payment-preference`): served from the operator's own records resolver through forwarding. Assay does not validate their content.
 - Reverse names: optional, display-only (D-013).
