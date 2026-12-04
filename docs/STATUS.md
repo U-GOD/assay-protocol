@@ -17,7 +17,7 @@ Last updated: 2026-12-04 by Claude Code.
 | M1.1 | CurveMeter | Claude Code | TESTED | 2026-12-04 | `contracts/src/meter/CurveMeter.sol`; review pending (M2.6) |
 | M1.2 | CurveMeter differential and bounds suites | Claude Code | TESTED | 2026-12-04 | see "Test results" below |
 | M1.3 | Meter coverage extension | Cursor | NOT STARTED | | waits for M1.2 REVIEWED |
-| M2.1 | AssayRegistry | Claude Code | NOT STARTED | | next Claude Code task |
+| M2.1 | AssayRegistry | Claude Code | IN PROGRESS | 2026-12-04 | claimed by Claude Code |
 | M2.2 | BondVault | Claude Code | NOT STARTED | | |
 | M2.3a | Adversarial hook fixtures | Cursor | NOT STARTED | | ready (depends on M1.2) |
 | M2.3 | AssayRouter and G2 gate | Claude Code | NOT STARTED | | |
