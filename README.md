@@ -45,7 +45,7 @@ For v1 (single-hop swaps on ERC-20 pairs):
 
 1. Compute an exact hook-free baseline for a swap from PoolManager state (implemented: `CurveMeter`).
 2. Execute guarded swaps whose trader cost is within the declared envelope, or revert (implemented).
-3. Record violations only from clean, complete measurements, so honest hooks cannot be slashed by inputs they do not control (implemented).
+3. Record violations only from clean, complete measurements, so a hook is never slashed for measurement noise, its own reverts or gas use, partial fills, or a pool's static LP fee above its hallmark (implemented). A hook remains responsible for its behavior in every pool that uses it and for every `hookData` a trader can pass; see [`docs/OPERATORS.md`](docs/OPERATORS.md).
 4. Publish each hook's identity, hallmark and status through ENSv2, with an explicit suspended status (specified; integration validated on a Sepolia fork).
 5. Back hallmarks with operator bonds that fund capped bounties for reporters and are otherwise burned (implemented; burned ETH stays locked in the vault until Q-009 is decided).
 
@@ -59,7 +59,7 @@ Non-goals: protecting swaps that do not go through the Assay router, multi-hop r
 4. **Execute.** The router performs the real swap inside an inner call frame and compares the actual amounts to the baseline:
    - exact input: `actualOut >= floor(baselineOut * (10000 - maxExtraBps) / 10000)`
    - exact output: `actualIn <= ceil(baselineIn * (10000 + maxExtraBps) / 10000)`
-5. **Settle or record.** Within the envelope, the swap settles. Outside it, the inner frame reverts, so the swap's effects are undone, and the router records a violation with evidence. The hook is suspended and its bond frozen. Any other failure (a hook revert, out-of-gas, a cap being exceeded, a partial fill) is treated as non-conforming: the swap does not execute and nothing is recorded against the hook.
+5. **Settle or record.** Within the envelope, the swap settles. Outside it, the inner frame reverts, so the swap's effects are undone, and the router records a violation with evidence. The hook is suspended and its bond frozen. Any other failure (a hook revert, out-of-gas, a cap being exceeded, a partial fill, or a pool whose static LP fee exceeds the hallmark) is treated as non-conforming: the swap does not execute and nothing is recorded against the hook.
 
 ## 5. Core architectural components
 
@@ -168,11 +168,14 @@ stateDiagram-v2
   [*] --> Bonded: bond
   Bonded --> Unbonding: beginUnbond
   Unbonding --> Bonded: cancelUnbond
-  Unbonding --> [*]: withdraw after UNBOND_DELAY
+  Unbonding --> Withdrawable: UNBOND_DELAY elapsed
+  Withdrawable --> [*]: withdraw
   Bonded --> Frozen: violation
   Unbonding --> Frozen: violation
   Frozen --> [*]: settle after BOUNTY_DELAY (bounty to reporter, remainder burned)
 ```
+
+A bond counts toward `isBonded` in `Bonded` and `Unbonding`, and stops counting only when it becomes withdrawable. Starting or cancelling unbonding therefore cannot be used to dodge a report (M2.6 finding F-03).
 
 ## 10. ENS identity and suspension flow
 
@@ -208,7 +211,8 @@ Design points confirmed on the fork:
 - The baseline is only as correct as `CurveMeter`. A meter defect could cause a false violation; mitigations are the differential evidence, a planned equivalence test against the deployed Sepolia PoolManager, and an optional fault-proof milestone.
 - The ENSv2 Sepolia deployment has changed before. Addresses are pinned with code hashes in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) and must be re-checked before use.
 - The parent ENS name is held by a contract; how it is renewed is an open question (Q-002).
-- Honest operators of dynamic-fee hooks must cap their own fee in hook code. Otherwise, a third party who can influence the hook's fee input could push it over the declared maximum and cause a violation.
+- Anyone can create a Uniswap v4 pool that uses a registered hook, and traders choose `hookData`. The router refuses pools whose static LP fee exceeds the hallmark, but it measures everything else the hook does in any pool with any `hookData`. Operators must restrict unsupported pools in `beforeInitialize` and cap every input-dependent cost (fees from `hookData`, oracles, volatility, public configuration) inside the hallmark. Otherwise a third party can cause a violation and earn the bounty. See [`docs/OPERATORS.md`](docs/OPERATORS.md).
+- A report transaction is public. A copy sent by someone else still pays the reporter it names, but another party can send its own independent report first. Reporters who want to avoid that should use a private transaction service.
 - No admin exists after deployment wiring. Bugs cannot be patched in place; a new deployment would be needed.
 
 ## 12. Supported and unsupported behavior
@@ -218,7 +222,7 @@ Design points confirmed on the fork:
 | Single-hop swaps through the Assay router | Multi-hop routes |
 | ERC-20 / ERC-20 pools | Native ETH pairs |
 | Exact input and exact output | Fee-on-transfer and rebasing tokens |
-| Static and dynamic LP fees, protocol fees | Hooks that fill only part of the amount, and pools whose concentrated liquidity cannot fill the swap |
+| Dynamic LP fees, static LP fees up to the hallmark's maximum, protocol fees | Hooks that fill only part of the amount, pools whose concentrated liquidity cannot fill the swap, and pools whose static LP fee exceeds the hallmark |
 | Hooks with any permissions, including custom curves that fully fill, whose effect stays within the envelope | Proxy or upgradeable hooks (pinned code hash) |
 | Swaps within the meter's step and crossing caps | Swaps that exceed the caps (non-conforming, nothing recorded) |
 
@@ -242,12 +246,15 @@ contracts/                   Foundry project
   test/vault/                vault unit, reentrancy and invariant tests
   test/integration/          full lifecycle with the real contracts
   test/fork/                 meter suites on the deployed Sepolia PoolManager
+  test/review/               security review reproductions and regression checks
   test/fixtures/             adversarial hooks and tokens
   test/utils/                executor, fee-only hook, meter harness, mock vault, namer stubs
 docs/
   IMPLEMENTATION_PLAN.md     specification, invariants, milestones, task packages
   DECISIONS.md               binding architectural decisions
   STATUS.md                  task status, open questions, handoff log
+  OPERATORS.md               operator guarantees, obligations and bond rules
+  reviews/                   security reviews and remediation records
   DEPLOYMENTS.md             pinned external addresses and code hashes
   feasibility/               G1 and G3 feasibility records
 research/feasibility/        archived spike sources and logs (not built)
@@ -320,7 +327,7 @@ The authoritative and current status, including test results, is in [`docs/STATU
 
 ## 19. Security considerations
 
-- No audit has been performed. Do not use this code with real value.
+- No audit has been performed. Do not use this code with real value. An internal review (M2.6, [`docs/reviews/M2.6-security-review.md`](docs/reviews/M2.6-security-review.md)) found five issues, including one critical. Four are fixed with regression tests; the fifth (bounty front-running) is mitigated, with a documented residual risk. The fixes await a fresh review.
 - `CurveMeter` is derived from v4-core `Pool.sol`, licensed BUSL-1.1 until its Change Date (the earlier of 2027-06-15 or a licensor-specified date). Assay deploys it to testnets only before then (decision D-004).
 - Protocol invariants I-1 to I-14 are listed in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) section 4; each milestone names the tests that cover them.
 - Measurement failures are never evidence. A violation can only come from a complete, clean measurement made by the router's own code.
