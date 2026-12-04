@@ -17,6 +17,8 @@ bytecode_hash = "none"
 # The differential suite measures meter calls that can exceed the block gas limit
 # on long swaps (D-005); tests need an unbounded test gas limit to observe that.
 gas_limit = "18446744073709551615"
+# The deployed-bytecode suites (test/fork) read the recorded Sepolia PoolManager runtime code.
+fs_permissions = [{ access = "read", path = "./test/fork/data" }]
 remappings = [
   "v4-core/=lib/v4-core/",
   "forge-std/=lib/v4-core/lib/forge-std/src/",
