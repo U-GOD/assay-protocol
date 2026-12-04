@@ -8,6 +8,7 @@ import {PoolId} from "v4-core/src/types/PoolId.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
 import {SwapParams} from "v4-core/src/types/PoolOperation.sol";
+import {LPFeeLibrary} from "v4-core/src/libraries/LPFeeLibrary.sol";
 import {ERC20} from "solmate/src/tokens/ERC20.sol";
 import {SafeTransferLib} from "solmate/src/utils/SafeTransferLib.sol";
 import {CurveMeter} from "../meter/CurveMeter.sol";
@@ -29,6 +30,7 @@ import {IAssayRouter} from "../interfaces/IAssayRouter.sol";
 ///      the hook's revert data is never copied, and nothing external is called after the swap returns.
 contract AssayRouter is IAssayRouter, IUnlockCallback {
     using SafeTransferLib for ERC20;
+    using LPFeeLibrary for uint24;
 
     /// @dev Exact size of an `AssayViolation(uint256,int256,uint256)` revert payload.
     uint256 internal constant VIOLATION_PAYLOAD_SIZE = 4 + 3 * 32;
@@ -46,6 +48,7 @@ contract AssayRouter is IAssayRouter, IUnlockCallback {
         bool violated;
         uint256 amountIn;
         uint256 amountOut;
+        uint256 inputRefund;
         uint256 baselineAmount;
         int256 actualAmount;
         uint256 boundAmount;
@@ -64,7 +67,10 @@ contract AssayRouter is IAssayRouter, IUnlockCallback {
     // ------------------------------------------------------------------
 
     /// @inheritdoc IAssayRouter
-    function swap(GuardedSwap calldata p) external returns (Outcome outcome, uint256 amountIn, uint256 amountOut) {
+    function swap(GuardedSwap calldata p)
+        external
+        returns (Outcome outcome, uint256 amountIn, uint256 amountOut, uint256 inputRefund)
+    {
         if (block.timestamp > p.deadline) revert DeadlineExpired();
         if (p.amountSpecified == 0) revert ZeroAmount();
         // Native ETH is always currency0 in v4; unsupported in v1 (D-001).
@@ -78,12 +84,26 @@ contract AssayRouter is IAssayRouter, IUnlockCallback {
         if (!codeMatches) revert HookNotGuardable(GuardFailure.CodeHashMismatch);
         if (!bonded) revert HookNotGuardable(GuardFailure.NotBonded);
 
+        // M2.6 F-01. Anyone can create a pool that uses a registered hook. A static LP fee is chosen by the pool's
+        // creator, not by the hook, so a static fee above the hallmark is non-conforming, never a violation.
+        // A dynamic LP fee can only be set by the hook (PoolManager.updateDynamicLPFee or a beforeSwap override;
+        // the initial dynamic fee is 0), so dynamic-fee pools stay measured against the hallmark.
+        if (!p.key.fee.isDynamicFee() && p.key.fee > h.maxLpFeePips) {
+            revert NonConforming(NonConformity.PoolFeeAboveHallmark);
+        }
+
         HopResult memory r = abi.decode(manager.unlock(abi.encode(msg.sender, p, h)), (HopResult));
 
         if (!r.violated) {
-            emit GuardedSwapExecuted(p.key.toId(), hook, msg.sender, r.amountIn, r.amountOut, r.baselineAmount);
-            return (Outcome.Executed, r.amountIn, r.amountOut);
+            emit GuardedSwapExecuted(
+                p.key.toId(), hook, msg.sender, r.amountIn, r.amountOut, r.inputRefund, r.baselineAmount
+            );
+            return (Outcome.Executed, r.amountIn, r.amountOut, r.inputRefund);
         }
+
+        // M2.6 F-05: the bounty goes to the reporter named in the signed transaction, so a copy of the transaction
+        // sent by someone else still pays the original reporter. Zero means the caller.
+        address reporter = p.reporter == address(0) ? msg.sender : p.reporter;
 
         ViolationEvidence memory e = ViolationEvidence({
             poolId: p.key.toId(),
@@ -101,14 +121,14 @@ contract AssayRouter is IAssayRouter, IUnlockCallback {
             meterVersion: CurveMeter.METER_VERSION
         });
         bytes32 evidenceHash = keccak256(abi.encode(e));
-        emit ViolationDetected(e.poolId, hook, msg.sender, evidenceHash, e);
+        emit ViolationDetected(e.poolId, hook, reporter, evidenceHash, e);
 
         // The swap has already been undone. A failure to record must not turn into a successful swap.
-        try registry.recordViolation(hook, msg.sender, evidenceHash) {}
+        try registry.recordViolation(hook, reporter, evidenceHash) {}
         catch {
             emit ViolationRecordingFailed(hook, evidenceHash);
         }
-        return (Outcome.ViolationRecorded, 0, 0);
+        return (Outcome.ViolationRecorded, 0, 0, 0);
     }
 
     // ------------------------------------------------------------------
@@ -195,7 +215,10 @@ contract AssayRouter is IAssayRouter, IUnlockCallback {
             r.actualAmount = int256(unspec);
             if (r.amountOut < p.limitAmount) revert LimitNotMet(r.amountOut, p.limitAmount);
         } else {
-            r.amountIn = uint256(-int256(unspec));
+            // The input side is normally owed by the trader (unspec < 0). A hook may pay more than the whole input
+            // (unspec >= 0): then the trader pays nothing and the recipient also receives `inputRefund` (M2.6 F-04).
+            if (unspec < 0) r.amountIn = uint256(-int256(unspec));
+            else r.inputRefund = uint256(int256(unspec));
             r.amountOut = uint256(int256(spec));
             r.actualAmount = -int256(unspec);
             if (r.amountIn > p.limitAmount) revert LimitNotMet(r.amountIn, p.limitAmount);
