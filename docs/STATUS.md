@@ -18,12 +18,12 @@ Last updated: 2026-12-04 by Claude Code.
 | M1.2 | CurveMeter differential and bounds suites | Claude Code | TESTED | 2026-12-04 | see "Test results" below |
 | M1.3 | Meter coverage extension | Cursor | NOT STARTED | | waits for M1.2 REVIEWED |
 | M2.1 | AssayRegistry | Claude Code | TESTED | 2026-12-04 | 50 tests; review in M2.6 |
-| M2.2 | BondVault | Claude Code | IN PROGRESS | 2026-12-04 | claimed by Claude Code |
+| M2.2 | BondVault | Claude Code | TESTED | 2026-12-04 | 31 unit tests, 5 invariants (256 x 50 and deep 1,000 x 100); review in M2.6 |
 | M2.3a | Adversarial hook fixtures | Claude Code (reassigned from Cursor) | TESTED | 2026-12-04 | `contracts/test/fixtures/`; exercised by the G2 suite |
 | M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
-| M2.5 | Core integration tests | Claude Code | NOT STARTED | | |
-| M2.6 | Phase 2 security review | Claude Code | NOT STARTED | | |
+| M2.5 | Core integration tests | Claude Code | TESTED | 2026-12-04 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3) |
+| M2.6 | Phase 2 security review | Claude Code | NOT STARTED | | ready (M2.5 tested) |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
 | M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
 | M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
@@ -41,7 +41,7 @@ Last updated: 2026-12-04 by Claude Code.
 
 | ID | Blocker | Affects | Decision needed from |
 |---|---|---|---|
-| B1 | Resolved 2026-12-04: G2 passed locally (see "G2 gate" below). Remaining: rerun against the real `BondVault` (M2.5) and the deployed PoolManager (M2.4) | | |
+| B1 | Resolved 2026-12-04: G2 passed locally, and its non-slashable cases pass again with the real `BondVault` on the deployed PoolManager bytecode (M2.5) | | |
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
@@ -62,6 +62,8 @@ Last updated: 2026-12-04 by Claude Code.
 | Q-009 | Burn mechanism: lock in the vault (draft) or transfer to a burn address | Claude Code (M2.2) | open |
 | Q-010 | Meter fault proof that voids bounties of a faulty meter version (M2.7, optional) | Claude Code | deferred |
 | Q-011 | Label squatting | maintainer | decided 2026-12-04: first come, first served, no reservation; labels are not proof of affiliation (D-019) |
+| Q-013 | Router lint: Solmate `SafeTransferLib` does not check that a token has code. Argued safe (PoolManager `settle` would see no payment and the unlock reverts); to be confirmed with a test in M2.6 | Claude Code (M2.6) | open |
+| Q-014 | Live-fork campaign against an archive RPC (the public endpoint serves only recent state). Not needed for G4, whose campaign ran on the hash-verified deployed bytecode | maintainer | optional |
 | Q-012 | A hook can behave honestly toward the router and differently on other paths, or depend on `tx.origin`/gas. Accepted v1 limitation (README section 11); revisit if a canary strategy can detect it | Claude Code | open |
 
 ## Test results
@@ -187,3 +189,16 @@ Template:
 - Failures: a live-fork campaign batch failed after 19 minutes because the public RPC stopped serving the aging fork block (HTTP 403, archive token required). Not a meter mismatch; documented in the G4 record.
 - Remaining risks: the live-fork campaign needs an archive RPC; the deployed-bytecode run covers the same code (hash-verified).
 - Next task for Claude Code: M2.2 BondVault, then M2.5 integration with the real vault.
+
+### 2026-12-04, Claude Code (fourth entry: M2.2 and M2.5)
+- Last completed: M2.2 TESTED (BondVault); M2.5 TESTED (core lifecycle with the real registry, vault and router).
+- Files changed: `contracts/src/interfaces/IBondVault.sol`, `contracts/src/vault/BondVault.sol`, `contracts/test/vault/{BondVault.t,BondVaultInvariant.t}.sol`, `contracts/test/fixtures/hooks/OwnedBaitHook.sol`, `contracts/test/integration/Lifecycle.t.sol`, `docs/IMPLEMENTATION_PLAN.md`, `README.md`, this file.
+- Commits this session: `2450876` to the commit adding this entry (one file each).
+- Tests run: `forge test` 255 of 255 (13 suites, offline). Vault invariants also under the deep profile (1,000 runs, depth 100). Mutation check: removing the freeze, paying a 100% bounty, or allowing withdrawal of a frozen bond each fails the vault and lifecycle suites (17, 10 and 4 failures); source restored.
+- Failures: two test mistakes during writing (an unfinished reentrancy test, an event expectation placed before the wrong call) and a per-run coverage assertion that was too strict; fixed in the tests, no source change.
+- Decisions made: none new. Implementation choices within the 5.3 specification are recorded in the plan (empty or already-frozen bond: `onViolation` does nothing; zero reporter: everything burned; the burn is the draft locked counter, Q-009 still open).
+- What the integration establishes: register, bond, activate, honest swap, clean violation with full rollback (price and all balances), suspension and strike, whole-bond freeze with the trader as reporter, settlement 20/80, claim, reinstate, re-bond, retire, unbond and withdraw; three strikes revoke; gas burner, return bomb, forged payload, partial fill, baseline partial fill and the step cap leave status and bond untouched; I-6 and I-14 negative checks; a hook acting as its own operator inside a violating swap cannot unbond or retire (its calls are rolled back); a reporter re-entering on claim is paid once.
+- What remains unverified: the security review (M2.6); ENSv2 name resolution through the live root and `AssayResolver` (M3.1, M3.3); behavior with real third-party tokens (only mock ERC20 and the reentrant token were used); economic adequacy of `MIN_BOND` and `BOUNTY_BPS`.
+- Open questions: Q-009 (burn mechanism), Q-013, Q-014.
+- Next task for Claude Code: M2.6 Phase 2 security review (`docs/reviews/`), then M3.1 AssayResolver.
+- Ready for Cursor: M0.3, M0.4. Ready for DeepSeek: DS-1 to DS-4.
