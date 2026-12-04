@@ -108,3 +108,10 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Status: Accepted, 2026-12-04
 - Decision: A proposed hallmark is a tightening if and only if every enforced field is less than or equal to the active value; it then applies immediately. Any other change, including a mixed change, is a loosening and becomes active only after `HALLMARK_TIMELOCK`. Promotion of a matured pending hallmark is lazy: `activeHallmark(hook)` returns the pending value once its activation time has passed, so the active hallmark at any block is deterministic. Proposing a loosening while another is pending replaces it and restarts the timelock. A tightening applies immediately and cancels any pending loosening.
 - Evidence: G3 `test_permissions_and_timelock`.
+
+## D-017: Bond asset and payout style
+
+- Status: Accepted, 2026-12-04
+- Context: Bonds need one asset whose transfer behavior is fully known. Paying bounties in each reporter's ENSIP-31 preferred asset would add swaps and token risk to the violation path.
+- Decision: `BondVault` holds bonds in native ETH. All outgoing value transfers (bounty claims, withdrawals after unbonding) are pull-based and protected by a reentrancy guard. The violation path itself transfers no value.
+- Consequences: Bounties are paid in ETH. Converting to a preferred asset is left to agents off-chain.
