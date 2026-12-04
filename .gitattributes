@@ -1,0 +1,12 @@
+# Normalize line endings. The repository is edited from both Windows and WSL.
+* text=auto eol=lf
+
+*.sol   text eol=lf diff=solidity
+*.md    text eol=lf
+*.ts    text eol=lf
+*.json  text eol=lf
+*.toml  text eol=lf
+*.sh    text eol=lf
+
+*.png   binary
+*.jpg   binary
