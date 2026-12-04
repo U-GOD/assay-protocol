@@ -275,7 +275,7 @@ Each invariant names the tests that must cover it.
 | I-6 | Only the router can call `recordViolation`; only the registry can call `BondVault.onViolation`. | M2.1, M2.2 negative tests |
 | I-7 | Only the operator can propose hallmarks, activate, reinstate or retire; only a namer can register. | M2.1 negative tests |
 | I-8 | A loosening never becomes active before its `eta`; a tightening is active immediately. | M2.1 fuzz tests |
-| I-9 | `BondVault` balance equals the sum of all bonded, unbonding and frozen amounts plus unclaimed bounties. Burned amounts leave the vault. | M2.2 invariant tests |
+| I-9 | `BondVault` balance equals the sum of all bonded, unbonding and frozen amounts, plus unclaimed bounties, plus the burned amount, which stays locked in the vault (draft burn mechanism, Q-009). | M2.2 invariant tests |
 | I-10 | A frozen bond can never be withdrawn by the operator; at most `BOUNTY_BPS` of it is paid to reporters; the rest is burned. | M2.2 tests |
 | I-11 | A hook's pinned code hash is checked on every guarded swap; a mismatch makes the hook unguardable. | M2.1, M2.3 tests |
 | I-12 | A registered label resolves to `AssayResolver` in every status; suspended and revoked hooks publish no hallmark. | M3.1, M3.3 fork tests |
@@ -377,7 +377,7 @@ Open: Q-003 proxy detection; Q-002 parent renewal.
 
 ### 5.3 BondVault (`contracts/src/vault/BondVault.sol`)
 
-Status: **Specified**, implemented in M2.2. Asset: native ETH (D-017).
+Status: **Implemented and tested** (M2.2, 2026-12-04). Asset: native ETH (D-017).
 
 ```
 struct Bond {
@@ -396,7 +396,16 @@ struct Bond {
 - `isBonded(address hook) returns (bool)`: `amount >= MIN_BOND && unbondingAt == 0 && frozenAt == 0`.
 - Reentrancy: all external value transfers are pull-based (`claim`, `withdraw`), checks-effects-interactions, plus a reentrancy guard on both.
 
-Open: Q-009 burn mechanism (lock in vault versus send to a burn address); Q-010 fault-proof voiding of bounties (optional milestone M2.7).
+Implementation choices within this specification (M2.2):
+
+- `bond` requires the resulting total to be at least `MIN_BOND` (the `Empty --> Bonded` transition); a top-up while unbonding keeps the bond unbonding.
+- `cancelUnbond` clears `unbondingAt`, so a later `beginUnbond` restarts the full delay.
+- `onViolation` never reverts for the registry: a bond that is empty or already frozen is left unchanged (neither is reachable through the registry). A revert there would stop the registry recording the violation.
+- `settle` with a zero reporter (not produced by the router) credits no bounty and burns the whole bond.
+- `withdraw`, `claim` and `bond` share one transient-storage reentrancy lock; `settle` and the violation path move no value.
+- Views: `bondOf`, `claimable`, `burned`, `totalBonded`, `totalClaimable`.
+
+Open: Q-009 burn mechanism (lock in vault, implemented as the draft, versus send to a burn address); Q-010 fault-proof voiding of bounties (optional milestone M2.7).
 
 ### 5.4 AssayRouter (`contracts/src/router/AssayRouter.sol`)
 
@@ -498,12 +507,12 @@ Status: **Draft**, milestones M5.x. Agents use only the SDK. Each agent has an E
 | `HALLMARK_TIMELOCK` | 2 days | Specified |
 | `REINSTATE_DELAY` | 2 days | Specified |
 | `MAX_STRIKES` | 3 | Specified |
-| `MIN_BOND` | 0.05 ether (testnet) | Specified, constructor argument |
-| `UNBOND_DELAY` | 3 days (must be >= `HALLMARK_TIMELOCK`) | Specified |
-| `BOUNTY_DELAY` | 1 day | Specified |
-| `BOUNTY_BPS` | 2000 (20%) | Specified |
-| `MAX_STEPS` | 256 (constructor argument) | Proposed, D-018; confirm in M2.4 |
-| `MAX_CROSSINGS` | 64 (constructor argument) | Proposed, D-018; confirm in M2.4 |
+| `MIN_BOND` | 0.05 ether (testnet) | Implemented, constructor argument |
+| `UNBOND_DELAY` | 3 days (must be >= `HALLMARK_TIMELOCK`) | Implemented |
+| `BOUNTY_DELAY` | 1 day | Implemented |
+| `BOUNTY_BPS` | 2000 (20%) | Implemented |
+| `MAX_STEPS` | 256 (constructor argument) | Final, D-018 (G4 record) |
+| `MAX_CROSSINGS` | 64 (constructor argument) | Final, D-018 (G4 record) |
 | `MAX_RETURN_BYTES` | 256 (router constant) | Implemented |
 | `METER_VERSION` | 1 | Specified |
 
@@ -648,6 +657,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Owner: Claude Code. Complexity: M. Dependencies: M2.3.
 - Files: `contracts/test/integration/Lifecycle.t.sol`.
 - Acceptance: full lifecycle: register, bond, activate, guarded swap, violation, suspension, bounty settlement, claim, reinstate, re-bond, activate, retire.
+- Implemented 2026-12-04 on the deployed Sepolia PoolManager bytecode (`test/fork/SepoliaPoolManager.sol`). Name resolution through the live ENSv2 root and `AssayResolver` records are not part of M2.5; they are covered by M3.1 and M3.3.
 
 #### M2.6 Phase 2 security review
 - Owner: Claude Code (with `contract-audit` skill). Supporting: DeepSeek task DS-4. Complexity: H. Dependencies: M2.5.
