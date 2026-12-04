@@ -33,6 +33,8 @@ import {MockBondVault} from "../utils/MockBondVault.sol";
 ///         - STEPS: one wide position; the swap walks MAX_STEPS cold words and crosses nothing.
 ///         - MIXED: one wide position plus 32 one-word-apart narrow positions (64 initialized ticks, each in its own
 ///           word); the swap crosses all 64 and uses exactly MAX_STEPS steps.
+///         - EDGE: like MIXED, but every initialized tick is the highest tick of its bitmap word, so the step that
+///           enters the word reads the cold word and crosses a cold tick in the same step (most expensive step).
 ///         The guarded swap is checked against the EIP-7825 per-transaction gas limit (2^24).
 contract AssayRouterWorstCaseGasTest is RouterTestBase {
     uint32 internal constant MAX_STEPS = 256; // D-018 (provisional)
@@ -47,6 +49,9 @@ contract AssayRouterWorstCaseGasTest is RouterTestBase {
 
     PoolKey internal stepsPool;
     PoolKey internal mixedPool;
+    PoolKey internal edgePool;
+    int256 internal edgeIn;
+    int256 internal edgeOut;
     uint160 internal stepsLimit; // price at which the STEPS swap uses exactly MAX_STEPS steps
     uint160 internal mixedLimit;
     int256 internal stepsIn; // exact input reaching stepsLimit (full fill)
@@ -90,7 +95,21 @@ contract AssayRouterWorstCaseGasTest is RouterTestBase {
         }
         _register(h2, "mixed");
 
+        address h3 = _deployHook("FeeOnlyHook.sol:FeeOnlyHook", abi.encode(manager), Hooks.BEFORE_SWAP_FLAG, 0x23);
+        edgePool = PoolKey(currency0, currency1, 3000, 1, IHooks(h3));
+        manager.initialize(edgePool, SQRT_PRICE_1_1);
+        modifyLiquidityRouter.modifyLiquidity(edgePool, ModifyLiquidityParams(-300_000, 300_000, 1e20, 0), "");
+        for (uint256 j; j < 32; j++) {
+            // Ticks -256*(2j+2)-1 and -256*(2j+1)-1: the highest tick of words -(2j+3) and -(2j+2).
+            int24 upper = -int24(int256(256 * (2 * j + 1) + 1));
+            modifyLiquidityRouter.modifyLiquidity(
+                edgePool, ModifyLiquidityParams(upper - 256, upper, 1e18, bytes32(j + 1)), ""
+            );
+        }
+        _register(h3, "edge");
+
         (stepsLimit, stepsIn, stepsOut) = _findExactCapSwap(stepsPool, 0);
+        (, edgeIn, edgeOut) = _findExactCapSwap(edgePool, MAX_CROSSINGS);
         (mixedLimit, mixedIn, mixedOut) = _findExactCapSwap(mixedPool, MAX_CROSSINGS);
     }
 
@@ -137,6 +156,9 @@ contract AssayRouterWorstCaseGasTest is RouterTestBase {
         q = _quote(mixedPool, mixedIn, MIN_LIMIT);
         assertEq(q.steps, MAX_STEPS, "mixed pool exact input steps");
         assertEq(q.crossings, MAX_CROSSINGS, "mixed pool crossings");
+        q = _quote(edgePool, edgeIn, MIN_LIMIT);
+        assertEq(q.steps, MAX_STEPS, "edge pool exact input steps");
+        assertEq(q.crossings, MAX_CROSSINGS, "edge pool crossings");
         q = _quote(mixedPool, mixedOut, MIN_LIMIT);
         emit log_named_uint("mixed exact output steps", q.steps);
         emit log_named_uint("mixed exact output crossings", q.crossings);
@@ -214,6 +236,26 @@ contract AssayRouterWorstCaseGasTest is RouterTestBase {
 
     function test_worst_mixed_exactOut_guarded() public {
         emit log_named_uint("MIXED exact-out guarded", _guardedGas(mixedPool, mixedOut));
+    }
+
+    function test_worst_edge_exactIn_meter() public {
+        emit log_named_uint("EDGE exact-in meter", _meterGas(edgePool, edgeIn));
+    }
+
+    function test_worst_edge_exactIn_plain() public {
+        emit log_named_uint("EDGE exact-in plain", _plainGas(edgePool, edgeIn));
+    }
+
+    function test_worst_edge_exactIn_guarded() public {
+        emit log_named_uint("EDGE exact-in guarded", _guardedGas(edgePool, edgeIn));
+    }
+
+    function test_worst_edge_exactOut_meter() public {
+        emit log_named_uint("EDGE exact-out meter", _meterGas(edgePool, edgeOut));
+    }
+
+    function test_worst_edge_exactOut_guarded() public {
+        emit log_named_uint("EDGE exact-out guarded", _guardedGas(edgePool, edgeOut));
     }
 
     // ------------------------------------------------------------------
