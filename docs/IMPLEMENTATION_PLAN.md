@@ -53,8 +53,8 @@ Interfaces in this document are marked:
 | Single-hop swaps through `AssayRouter` | Multi-hop routes |
 | ERC-20 / ERC-20 pools | Native ETH pairs (open question Q-008) |
 | Exact input and exact output | Fee-on-transfer, rebasing, or otherwise non-standard tokens |
-| Static and dynamic LP fees, protocol fees | Custom-curve and aggregator hooks (the full-fill rule aborts them) |
-| Hooks with any permission flags whose effect stays within the envelope | Proxy or upgradeable hooks (code hash pin; detection open, Q-003) |
+| Static and dynamic LP fees, protocol fees | Hooks that fill only part of the specified amount, and pools whose concentrated liquidity cannot fill the swap (non-conforming) |
+| Hooks with any permission flags, including custom curves that fully fill, whose effect stays within the envelope relative to the pool's concentrated-liquidity baseline | Proxy or upgradeable hooks (code hash pin; detection open, Q-003) |
 | Swaps within `maxSteps` and `maxCrossings` | Swaps that exceed the meter caps |
 | Hook data passed through to the hook | Hookless pools (nothing to measure; use a normal router) |
 
@@ -188,7 +188,7 @@ Order of checks in the router (outer frame):
 1. `deadline >= block.timestamp`; `amountSpecified != 0`; currencies are not native (D-001).
 2. `guardView(hook)`: status `Active`, code hash matches, bonded. Otherwise revert `HookNotGuardable(reason)`.
 3. Inside `unlockCallback`: compute the baseline with `CurveMeter.quote(manager, key.toId(), tickSpacing, zeroForOne, amountSpecified, sqrtPriceLimitX96, hallmark.maxLpFeePips, MAX_STEPS, MAX_CROSSINGS)`. Revert of the meter, or `fullFill == false`, means non-conforming: revert `NonConforming(reason)`.
-4. Call `this.measuredHop(...)` with a low-level call that copies at most `MAX_REVERT_BYTES` of return data.
+4. Call `this.measuredHop(...)` with a low-level call that copies at most `MAX_RETURN_BYTES` of return data.
 5. Interpret the result: success means a valid, within-envelope delta. A revert whose data begins with the `AssayViolation` selector and has the exact expected length is a violation. Any other revert is non-conforming.
 
 Inside `measuredHop` (only callable by the router itself during its own unlock):
@@ -318,7 +318,7 @@ function quote(
 
 ### 5.2 AssayRegistry (`contracts/src/registry/AssayRegistry.sol`)
 
-Status: **Specified** (G3-validated design), implemented in M2.1.
+Status: **Specified and implemented** (M2.1, TESTED). Interfaces: `contracts/src/interfaces/IAssayRegistry.sol`, `IENSv2Registry.sol`, `IBondVault.sol`. Implementation notes: `statusOf(hook)` was added as a cheap status read; `register` requires `initialize` to have run; `setRecordsResolver` rejects the Assay resolver and the registry itself (forwarding would recurse); `onERC1155Received` and `onERC1155BatchReceived` accept only the `.eth` registry; `guardView` queries the vault only for registered hooks. The namer rule copies ENSv2 `AccountNamerLib.isNamer` at `0f10caf` exactly.
 
 Storage:
 
@@ -399,7 +399,7 @@ Open: Q-009 burn mechanism (lock in vault versus send to a burn address); Q-010 
 
 ### 5.4 AssayRouter (`contracts/src/router/AssayRouter.sol`)
 
-Status: **Draft** until M2.3 completes the G2 gate.
+Status: **Specified and implemented** (M2.3, TESTED against `MockBondVault`). Interface: `contracts/src/interfaces/IAssayRouter.sol`.
 
 ```
 struct GuardedSwap {
@@ -414,19 +414,31 @@ struct GuardedSwap {
 }
 
 enum Outcome { Executed, ViolationRecorded }
+enum GuardFailure { NotActive, CodeHashMismatch, NotBonded }
+enum NonConformity { BaselinePartialFill, SwapFailed, ActualPartialFill, UnexpectedFailure }
 
+constructor(IPoolManager manager, IAssayRegistry registry, uint32 maxSteps, uint32 maxCrossings) // caps non-zero
 function swap(GuardedSwap calldata p) external returns (Outcome outcome, uint256 amountIn, uint256 amountOut);
 function unlockCallback(bytes calldata data) external returns (bytes memory);   // PoolManager only
-function measuredHop(...) external returns (BalanceDelta);                        // self only
+function measuredHop(PoolKey key, SwapParams params, bytes hookData,
+                     uint256 baselineAmount, uint256 boundAmount) external returns (BalanceDelta); // self only
 ```
 
-Rules: section 3.3. Token pull uses plain ERC-20 `transferFrom` from `msg.sender` (trader approves the router). Permit2 support is deferred (M2.8, optional). The reporter of a violation is `msg.sender`.
+Rules: section 3.3, with these implementation details:
 
-Errors: `DeadlineExpired`, `UnsupportedCurrency`, `HookNotGuardable(uint8 reason)`, `NonConforming(uint8 reason)`, `LimitNotMet`, `NotPoolManager`, `NotSelf`.
+- `measuredHop` wraps `PoolManager.swap` in `try`/`catch` without a parameter, so hook-controlled revert data is never copied by the router; every swap failure becomes `MeasuredSwapFailed`. A full-fill mismatch becomes `MeasuredPartialFill`. An envelope breach becomes `AssayViolation(baselineAmount, actualAmount, boundAmount)`.
+- The outer frame copies at most `MAX_RETURN_BYTES` (256) of the measured frame's return data. It records a violation only for a payload of exactly 100 bytes with the `AssayViolation` selector whose baseline and bound equal the values it passed in.
+- A `CurveMeter` revert (caps, price limit, fee) propagates unchanged and reverts the transaction; no wrapping is needed because nothing is recorded.
+- Violation recording happens after `unlock` returns, through `try registry.recordViolation(...)`; on failure the router emits `ViolationRecordingFailed` and still returns `ViolationRecorded` with no tokens moved.
+- Token pull: `SafeTransferLib.safeTransferFrom` from `msg.sender` (trader approves the router). Permit2 is deferred (M2.8, optional). The reporter of a violation is `msg.sender`.
+
+Errors: `DeadlineExpired`, `ZeroAmount`, `UnsupportedCurrency`, `InvalidRecipient`, `InvalidCaps`, `HookNotGuardable(GuardFailure)`, `NonConforming(NonConformity)`, `LimitNotMet(amount, limit)`, `NotPoolManager`, `NotSelf`, and the measured-frame errors `AssayViolation`, `MeasuredSwapFailed`, `MeasuredPartialFill`.
 
 Events: `GuardedSwapExecuted(poolId, hook, trader, amountIn, amountOut, baselineAmount)`, `ViolationDetected(poolId, hook, reporter, evidenceHash, evidence)`, `ViolationRecordingFailed(hook, evidenceHash)`.
 
-Open: exact representation of `measuredHop` arguments; return-data bound; cap values (M2.4).
+Custom-curve hooks: a hook that replaces the curve through a `beforeSwap` return delta and fully fills is measured against the pool's concentrated-liquidity baseline like any other hook (test `test_customCurve_*`). If the pool has no concentrated liquidity able to fill the swap, the baseline is a partial fill and the swap is non-conforming.
+
+Open: cap values (D-018, Proposed; confirmed in M2.4).
 
 ### 5.5 AssayResolver (`contracts/src/registry/AssayResolver.sol`)
 
@@ -489,9 +501,9 @@ Status: **Draft**, milestones M5.x. Agents use only the SDK. Each agent has an E
 | `UNBOND_DELAY` | 3 days (must be >= `HALLMARK_TIMELOCK`) | Specified |
 | `BOUNTY_DELAY` | 1 day | Specified |
 | `BOUNTY_BPS` | 2000 (20%) | Specified |
-| `MAX_STEPS` | to be set by M2.4 (expected a few hundred) | Open, Q-004 |
-| `MAX_CROSSINGS` | to be set by M2.4 | Open, Q-004 |
-| `MAX_REVERT_BYTES` | 512 | Draft |
+| `MAX_STEPS` | 256 (constructor argument) | Proposed, D-018; confirm in M2.4 |
+| `MAX_CROSSINGS` | 64 (constructor argument) | Proposed, D-018; confirm in M2.4 |
+| `MAX_RETURN_BYTES` | 256 (router constant) | Implemented |
 | `METER_VERSION` | 1 | Specified |
 
 ---
@@ -502,7 +514,7 @@ Status: **Draft**, milestones M5.x. Agents use only the SDK. Each agent has an E
 - Profiles in `contracts/foundry.toml`: `default` (fast; differential suite runs a few hundred cases), `deep` (long campaigns, 100k cases), `ci` (as default plus fork tests when `SEPOLIA_RPC_URL` is set).
 - Differential: CurveMeter versus a real PoolManager deployed from the pinned commit (M1.2), and versus the deployed Sepolia PoolManager on a fork (M2.4). SDK meter port versus CurveMeter (M4.3).
 - Negative controls: every differential suite must include perturbation tests proving it detects errors (wrong fee, state changed between quote and swap, wrong protocol fee).
-- Adversarial fixtures (M2.3a): `BaitHook` (honest under quote, takes a fee via afterSwap return delta), `FeeSpikeHook` (dynamic fee above declared max), `InHookSandwichHook` (swaps its own pool in `beforeSwap` and back in `afterSwap`), `GasBurnerHook`, `ReturnBombHook` (reverts with huge data), `FakeViolationHook` (reverts with data that mimics `AssayViolation`), `PartialFillHook` (uses return delta to cause a partial fill), `HonestDynamicFeeHook`, `ReentrantTokenHook` paired with a token that calls back into the router.
+- Adversarial fixtures (M2.3a): `BaitHook` (honest under quote, takes a fee via afterSwap return delta), `FeeSpikeHook` (dynamic fee above declared max), `InHookSandwichHook` (swaps its own pool in `beforeSwap` and back in `afterSwap`), `GasBurnerHook`, `ReturnBombHook` (reverts with huge data), `FakeViolationHook` (reverts with data that mimics `AssayViolation`), `PartialFillHook` (front-runs the trader to just short of the price limit, forcing a partial fill), `CustomCurveHook` (replaces the curve via a `beforeSwap` return delta), `ReentrantHook` (re-enters every router entry point), `ReentrantToken` (re-enters during settlement). `FeeSpikeHook` and `HonestDynamicFeeHook` are both covered by `contracts/test/utils/FeeOnlyHook.sol` with different override fees.
 - Invariants (Foundry `invariant_`): I-3, I-5, I-9, I-10.
 - Fork: G3 suite ported to production contracts (M3.3); deployed PoolManager equivalence (M2.4).
 - Gas: `forge snapshot` for guarded swap paths; records in `docs/STATUS.md` (M2.4).
@@ -519,8 +531,8 @@ Status: **Draft**, milestones M5.x. Agents use only the SDK. Each agent has an E
 | Meter coverage extension (M1.3) | Cursor | Claude Code review | M1.2 | Claude review |
 | AssayRegistry (M2.1) | Claude Code | none | M0.2 | unit, fuzz, negative tests |
 | BondVault (M2.2) | Claude Code | none | M2.1 interfaces | invariant tests |
-| Adversarial hook fixtures (M2.3a) | Cursor | Claude Code review | M1.2, fixture specs in section 7 | Claude review |
-| AssayRouter and G2 gate (M2.3) | Claude Code | none | M1.2, M2.1, M2.2, M2.3a | adversarial + invariants |
+| Adversarial hook fixtures (M2.3a) | Claude Code (reassigned 2026-12-04: on the G2 critical path) | none | M1.2, fixture specs in section 7 | G2 suite |
+| AssayRouter and G2 gate (M2.3) | Claude Code | none | M1.2, M2.1, M2.3a (M2.2 replaced by `MockBondVault` until M2.5) | adversarial + boundary fuzz |
 | Gas characterization, caps, deployed-PM equivalence (M2.4) | Claude Code | Cursor (scripts) | M2.3 | fork tests, snapshots |
 | Phase 2 security review (M2.6) | Claude Code | DeepSeek (independent spec check) | M2.5 | contract-audit checklist |
 | AssayResolver (M3.1) | Claude Code | none | M2.1 | unit tests |
@@ -610,7 +622,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Invariants: I-6, I-9, I-10.
 - Acceptance: unit and invariant tests pass (invariant runs >= 256 with depth >= 50); reentrancy tests on `claim` and `withdraw`.
 
-#### M2.3a Adversarial hook fixtures (task package for Cursor)
+#### M2.3a Adversarial hook fixtures (reassigned to Claude Code on 2026-12-04; done with M2.3)
 - Owner: Cursor. Reviewer: Claude Code. Complexity: M. Dependencies: M1.2.
 - Objective: implement the fixtures listed in section 7 as test contracts. Each fixture documents in NatSpec what it does and which router outcome it must produce.
 - Files: `contracts/test/fixtures/hooks/<Name>.sol`, one file per fixture; `contracts/test/fixtures/tokens/ReentrantToken.sol`.
@@ -619,7 +631,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Acceptance: each fixture compiles and has a smoke test in `contracts/test/fixtures/FixturesSmoke.t.sol` showing its behavior against a plain `PoolSwapTest` router.
 
 #### M2.3 AssayRouter and the G2 gate
-- Owner: Claude Code. Complexity: H. Dependencies: M1.2, M2.1, M2.2, M2.3a.
+- Owner: Claude Code. Complexity: H. Dependencies: M1.2, M2.1, M2.3a. M2.2 is not required: router tests use `contracts/test/utils/MockBondVault.sol`; the real vault is exercised in M2.5.
 - Files: `contracts/src/router/AssayRouter.sol`, `contracts/src/interfaces/IAssayRouter.sol`, `contracts/test/router/AssayRouter.t.sol`, `contracts/test/router/AssayRouterAdversarial.t.sol`, `contracts/test/router/AssayRouterInvariant.t.sol`.
 - Requirements: sections 3.3, 3.4, 5.4; D-003, D-011.
 - Invariants: I-3, I-4, I-5, I-11.
@@ -722,7 +734,7 @@ These are isolated and safe. Each produces one or more new files; none touches c
 
 ## 10. Sequencing, parallelism and critical path
 
-Critical path (Claude Code): M0.2, M1.1, M1.2, M2.1, M2.2, M2.3, M2.4, M2.5, M2.6, then M3.1. These are done first and in this order. M3.4 can be done by Claude Code whenever it is waiting on review or reaching a natural break.
+Critical path (Claude Code): M0.2, M1.1, M1.2, M2.1, M2.3 (with M2.3a), M2.4, M2.2, M2.5, M2.6, then M3.1. These are done first and in this order. On 2026-12-04 the router (G2) and gas characterization (G4) were moved ahead of the vault because they were the largest open risks; the router depends only on the vault's `isBonded`/`onViolation`, provided by a mock until M2.5. M3.4 can be done by Claude Code whenever it is waiting on review or reaching a natural break.
 
 Work that can run in parallel without touching Claude-owned files:
 
@@ -730,7 +742,7 @@ Work that can run in parallel without touching Claude-owned files:
 |---|---|---|
 | M0.2 | M0.3, M0.4 | Cursor |
 | M0.1 | DS-1, DS-2, DS-3 | DeepSeek |
-| M1.2 | M2.3a fixtures | Cursor |
+| M1.2 | (M2.3a fixtures: taken by Claude Code) | |
 | M1.2 REVIEWED | M1.3 | Cursor |
 | M2.3 IMPLEMENTED | DS-4 | DeepSeek |
 | M3.1 | M3.2, then M3.3 | Cursor |
