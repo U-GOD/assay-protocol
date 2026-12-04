@@ -1,0 +1,76 @@
+# External deployments and pinned versions
+
+This file is the only source of external addresses for Assay. The SDK and scripts generate their address modules from it. Do not copy addresses from ENS or Uniswap documentation: the ENS documentation and the `main` branch deployment files listed a stale ENSv2 Sepolia set at the time of writing (see "Superseded addresses" below).
+
+Every address here was checked on-chain. Code hashes are `keccak256` of the runtime bytecode returned by `eth_getCode`. If a startup check (`contracts/script/CheckDeployments.s.sol`, milestone M0.4) finds a different code hash, stop and investigate before using the address.
+
+- Network: Ethereum Sepolia, chain ID `11155111`
+- Code hashes recorded at block `12268217` (2026-12-04)
+- Fork tests pin block `12265490` (the block G3 ran against)
+
+## Pinned source versions
+
+| Component | Repository | Commit | Notes |
+|---|---|---|---|
+| Uniswap v4-core | `github.com/Uniswap/v4-core` | `bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6` (2026-10-23) | submodule `contracts/lib/v4-core`; G1 validated against this commit |
+| forge-std | nested in v4-core | `1de6eecf821de7fe2c908cc48d3ab3dced20717f` | |
+| solmate | nested in v4-core | `4b47a19038b798b4a33d9749d25e570443520647` | |
+| OpenZeppelin contracts | nested in v4-core | `dbb6104ce834628e473d2173bbc9d47f81a9eec3` | |
+| ENS contracts-v2 (live on Sepolia) | `github.com/ensdomains/contracts-v2` | `0f10caf50054f1af96197350aed6a4f072e4f205`, branch `deploy/mainnet-v2-20261002` | reference only, not imported (D-006) |
+| ENS contracts-v2 `main` | same | `48b3e2d39513b9dd32ef1850877a29009bc807b9` (2026-07-03) | NOT what is deployed; its PermissionedResolver API differs from the live one |
+
+## ENSv2 (live set used by the Universal Resolver)
+
+Resolution path: `UniversalResolverProxy` delegates to `ManagedUniversalResolverProxy`, which uses `UniversalResolverV2Impl`, whose `ROOT_REGISTRY()` is `RootRegistry`; `RootRegistry.getSubregistry("eth")` is `ETHRegistry`. All verified on-chain.
+
+| Contract | Address | Code size (bytes) | Code hash |
+|---|---|---|---|
+| UniversalResolverProxy | `0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe` | 2491 | `0xf7ead24f8e5e731683ed38f7cd5052db9e3e8150fb2b5bc76c1a1bb450af74c5` |
+| ManagedUniversalResolverProxy | `0x6d80F2172CFdEc5730fE683860C33d26fC42e6F1` | 2612 | `0xba6ae56546e53515a294152a398155a1094ef337abdb76bc541f2d78744b4b12` |
+| UniversalResolverV2 implementation | `0x24E1D8e068620B647CA097f961A61055f4f42D72` | 18792 | `0xba000662dd1e21589f13962b7d6c23638d040698cb74006e1f9d78fd10a74753` |
+| UniversalHelper | `0xd453e5Bdb62CC3beA84341B1e306319C8Ffd7DFe` | 4933 | `0xd17b5810abdbed29895e6f0b91e887e8ac132a2715ccc76e017eb3705dd392ca` |
+| RootRegistry | `0xB458D6a3a77919449d03e7A6903C26827c1eC43f` | 16000 | `0xddb7698fc2857f7a9e726491025fead241791f113a19714149db8cbf87688e98` |
+| ETHRegistry (`.eth` PermissionedRegistry) | `0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4` | 16000 | `0xddb7698fc2857f7a9e726491025fead241791f113a19714149db8cbf87688e98` |
+| ETHRegistrar | `0xf633e7FC17e2bbE0D0965D18ec1821dcB754a3d3` | 8037 | `0xb025a7edb8e81862c2d28857211a7a91c1fb2b17c5bcf28b983987067f083c2a` |
+| MockUSDC (registration payment, 6 decimals, public `mint`) | `0x240b0316Df57887DBBE58b586508b19e633a14aa` | 4309 | `0xa9a4749f886f5035336f6e16dce5ca6f339ae73f76e94ad4b8f46a447dc335f3` |
+| PermissionedResolver implementation | `0x115eb53F0c60696633855F90b138178Fb40b2b2C` | 15608 | `0x02d6c15c6443251e5d3c5acbd971d66057c8e13ee0d0f046d5c65cd27a20b007` |
+| VerifiableFactory | `0xDa70306C98E97eCe36F997a21368e53298572991` | 1524 | `0x141dc0d5ee8c60ae9b9cce12c870d3babc28719602238ee0f77016a9f1916265` |
+| ReverseRegistrarAdapter | `0x56Bce5E727FAa9D237341Bb5B9E8a03D5919779d` | 1929 | `0xafadb0a563552339f2cc7736aabfc9f5ac32f194de57cd1a2af299356a5f128e` |
+| DefaultReverseRegistrarAdapter | `0x36f97328e843e37520cbF530e9402791c2754066` | 1973 | `0x41f86a0a4a15a366d92b3fbcbc05d840eff7b7aec9aaee084df6595e53367f6d` |
+
+Facts verified about this set:
+
+- `ETHRegistrar.MIN_COMMITMENT_AGE()` is 60 seconds. Registration of a 12-character label for 365 days cost 8.000021 MockUSDC on the fork.
+- `ReverseRegistrarAdapter.REVERSE_REGISTRAR()` is `0xA0a1AbcDAe1a2a4A2EF8e9113Ff0e02DD81DC0C6` and the adapter is a controller there. `DefaultReverseRegistrarAdapter.DEFAULT_REVERSE_REGISTRAR()` is `0x4F382928805ba0e23B30cFB75fC9E848e82DFD47` and the adapter is a controller there.
+- The live PermissionedResolver implementation exposes `initialize((address,uint256)[],bytes[])`, `grantSetterRoles(bytes,address)` and `setText(bytes,string,string)`. Roles granted through `grantSetterRoles` are scoped to one record key across every name on the resolver instance. It does not expose the `authorize*Roles` functions found on the `main` branch.
+- Registry navigation (`findParentRegistry`, `findCanonicalName`, `findRegistries`) is on `UniversalHelper`, not on the Universal Resolver.
+
+## Uniswap v4 and related (Sepolia)
+
+| Contract | Address | Code size | Code hash |
+|---|---|---|---|
+| PoolManager | `0xE03A1074c86CFeDd5C142C4F04F1a1536e203543` | 24009 | `0x09930125a49f5b95caf8052991cc14d1240dca8b43f42b899115b86867e4bce1` |
+| PositionManager | `0x429ba70129df741B2Ca2a85BC3A2a3328e5c09b4` | 23877 | `0xcffd746f78c2b50aafd19076bbe9c48f14446e5248fc5d76b9b4896610e51aab` |
+| StateView | `0xE1Dd9c3fA50EDB962E442f60DfBc432e24537E4C` | 3531 | `0xaaed3db8eb8ebde8014ce4c8a3938496687f4c6374e17a7d735288f6c65ceb9e` |
+| V4Quoter | `0x68aFa8b853cAa7a2D40B0F6AEE5C4DbC147C8244` | 6118 | `0x698eeec378aa59d0631fbe4ab7668bd74dbed160f1c370e6b2d976011a2f8fae` |
+| Universal Router 2.1.2 | `0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3` | 24380 | `0x6959fe4bd59d006ce09ec87807835c28bb7dcc3f89854390c398e4e381638c7c` |
+| Permit2 | `0x000000000022D473030F116dDEE9F6B43aC78BA3` | 9152 | `0x96d9f5c3f0fb0423426b7f970186235b7347027f4e5c19c40c412b7d97fc3751` |
+| ERC-8004 IdentityRegistry | `0x8004A818BFB912233c491871b3d84c89A494BD9e` | 130 | `0xd0e45b1d89fa9b6cc7e97c1f155d64180e5c232aaccf9900ef9d4fd738c02b41` |
+
+Open: the deployed Sepolia PoolManager has not yet been compared with a build of the pinned v4-core commit. Milestone M2.4 (fork tests) must confirm that CurveMeter matches the deployed PoolManager, not only a locally deployed one.
+
+## Superseded addresses (do not use)
+
+These appear in the ENS documentation and in `contracts/deployments/sepolia` on the ENS `main` branch. They have code, but they are not on the live Universal Resolver's resolution path, and the two adapters are not controllers of the reverse registrars. A name registered through the stale registrar is invisible to the live Universal Resolver (observed in G3).
+
+| Contract | Address | Code hash |
+|---|---|---|
+| ETHRegistrar (stale) | `0xa4449a0dD2b83007553D9b1d28b583A46A805a30` | `0x8dc481b63b6759205c84491689017b49f22bde7b145300b06603252a0a0237cc` |
+| ETHRegistry (stale) | `0x67b728a792e789a8978b30cF1b3b641f19354b43` | `0x8dbdfe7d4a6f20bf7daba09121a794af227c681ba3f072a84c44ac0db71fe0f8` |
+| ReverseRegistrarAdapter (stale) | `0x94E64e29e25533F93Ba0a430646Ae42CB47bf8F3` | `0xaad348e4da764fe011627251109b5d01206a8908d4581c326b44f41a32bdacc8` |
+| DefaultReverseRegistrarAdapter (stale) | `0x1F7B9461D17D5cF43553253C6b78d252D9575954` | `0xf3f6811ec4cf8fe284acb251d24b35713045f6cc4d0ca0db448572661bf681d7` |
+| RootRegistry (stale, main-branch file) | `0x11b5bfbe9078d826b1edbdd1cfc12f5828d9f50c` | not recorded |
+
+## Assay deployments
+
+None. No Assay contract has been deployed to any live network. Deployment requires the maintainer's approval (see `docs/IMPLEMENTATION_PLAN.md`, milestone M4.4).
