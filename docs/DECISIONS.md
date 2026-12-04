@@ -42,7 +42,7 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Status: Accepted, 2026-12-04
 - Context: In G1, five swaps that traversed many empty tick-bitmap words exceeded a 30M gas cap inside the meter (about 7.5k gas per loop step through `extsload`). With the cap removed they matched exactly. Limiting initialized-tick crossings alone does not bound work.
 - Decision: `CurveMeter.quote` requires two non-zero caps, `maxSteps` (loop iterations, including steps that cross no initialized tick) and `maxCrossings` (initialized ticks crossed). Exceeding either reverts with a dedicated error. The router treats meter reverts, partial baseline fills, and out-of-gas conditions as **non-conforming**: the swap does not execute and nothing is recorded against the hook.
-- Consequences: Very large swaps or swaps toward extreme prices may be unsupported. Values for the caps are set by milestone M2.3 (gas characterization); until then tests pass explicit caps.
+- Consequences: Very large swaps or swaps toward extreme prices may be unsupported. Values for the caps are set by milestone M2.4 (gas characterization); until then tests pass explicit caps.
 
 ## D-006: ENS integration architecture
 
