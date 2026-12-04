@@ -47,7 +47,7 @@ For v1 (single-hop swaps on ERC-20 pairs):
 2. Execute guarded swaps whose trader cost is within the declared envelope, or revert (implemented).
 3. Record violations only from clean, complete measurements, so honest hooks cannot be slashed by inputs they do not control (implemented).
 4. Publish each hook's identity, hallmark and status through ENSv2, with an explicit suspended status (specified; integration validated on a Sepolia fork).
-5. Back hallmarks with operator bonds that fund capped bounties for reporters and are otherwise burned (specified).
+5. Back hallmarks with operator bonds that fund capped bounties for reporters and are otherwise burned (implemented; burned ETH stays locked in the vault until Q-009 is decided).
 
 Non-goals: protecting swaps that do not go through the Assay router, multi-hop routes, native ETH pairs, upgradeable contracts, and governance.
 
