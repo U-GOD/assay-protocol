@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import site from "../site.module.css";
 
 export const metadata: Metadata = { title: "Security and scope" };
@@ -104,7 +105,10 @@ export default function SecurityPage() {
         </div>
         <div className={site.body}>
           <table className={site.table}>
-            <caption>Published in docs/reviews in the repository.</caption>
+            <caption>
+              Published in the repository&apos;s{" "}
+              <a href="https://github.com/U-GOD/assay-protocol/tree/main/docs/reviews">review folder</a>.
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Review</th>
@@ -136,6 +140,28 @@ export default function SecurityPage() {
             <li>CurveMeter is licensed BUSL-1.1 until 2027-06-15, which limits commercial reuse of that file.</li>
           </ul>
           <p>There is no disclosure policy yet. Nothing is deployed on a public network.</p>
+        </div>
+      </section>
+
+      <section className={site.section} aria-labelledby="read-more">
+        <div className={site.sectionHead}>
+          <h2 id="read-more">In the documentation</h2>
+        </div>
+        <div className={`${site.body} ${site.prose}`}>
+          <ul>
+            <li>
+              <Link href="/docs/security/threat-model">Threat model</Link>
+            </li>
+            <li>
+              <Link href="/docs/security/assumptions">Assumptions</Link>
+            </li>
+            <li>
+              <Link href="/docs/security/limitations">Known limitations</Link>
+            </li>
+            <li>
+              <Link href="/docs/requirements">Requirements for hooks, pools, tokens and swaps</Link>
+            </li>
+          </ul>
         </div>
       </section>
     </div>
