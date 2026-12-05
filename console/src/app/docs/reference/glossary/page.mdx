@@ -1,0 +1,20 @@
+export const metadata = { title: "Glossary" };
+
+# Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Baseline | What the pool's own curve would deliver for this swap at the hallmark's maximum fee |
+| Bound | The limit derived from the baseline and `maxExtraBps` that the real result must respect |
+| Canonical | A hook name whose ENS routing to Assay is intact, checked with `canonicalHook` |
+| Envelope | The range of acceptable results, from the bound to the baseline |
+| Guardable | Active, code matching, and bond counting: the router will accept the hook |
+| Hallmark | The operator's declared maximum LP fee and extra cost per direction |
+| Measured frame | The router's isolated execution of the real swap |
+| Namer | An account allowed to register a hook: the hook, its owner, or an approved account |
+| Non-conforming | A swap that could not be cleanly measured; refused, nothing recorded |
+| Operator | The account that registered the hook; accountable for it permanently |
+| Pips | Millionths: 3000 pips is 0.3% |
+| Reporter | The bounty recipient named in a guarded swap, or its sender |
+| Strike | One recorded violation; three revoke the hook |
+| Violation | A clean measurement past the bound; the swap is undone and recorded |
