@@ -4,23 +4,40 @@ export const metadata = { title: "Make a guarded swap" };
 
 ## Purpose
 
-Swap through a registered hook with Assay's guarantee.
+Swap through a registered hook with Assay's guarantee, from the application's swap screen or directly with the contract.
 
-<Source kind="planned" />
+<Source kind="none" />
 
-The application's swap screen is planned. The contract call is available now.
+The swap screen exists at [/app/swap](/app/swap), but it sends real guarded swaps only once the SDK is released and a network is configured. Until then it works in two ways:
+- in a build without protocol data, it says that no data is available and offers nothing to sign;
+- in fixture mode, for interface development, it runs the whole flow on local Anvil with prepared results, labeled as fixtures. See [Run the console locally](/docs/developers/local#swap-screen-in-fixture-mode).
 
-## Steps
+## What is supported
+
+Single-hop swaps through `AssayRouter`, between two ERC-20 tokens, in a pool whose hook is active, bonded and running its registered code. Custom-curve hooks, multi-hop routes, other routers, native ETH pairs, and fee-on-transfer or rebasing tokens are not supported. A swap larger than the meter's limits (256 steps, 64 tick crossings) is refused; split it.
+
+## The screen, step by step
+
+1. **Wallet.** Connect a browser wallet. The screen shows your account and the network, and accepts only the deployment's network. If your wallet is on another chain, it asks you to switch. The screen never asks for a private key or recovery phrase.
+2. **Pool and amount.** Choose the pool, the direction, and whether you fix what you pay (exact input) or what you receive (exact output). Enter the amount and your own limit: the least you accept, or the most you pay. Optionally set a different recipient, or a reporter who would receive the bounty if a violation is recorded. The reporter defaults to you.
+3. **Hook and hallmark.** Check the hook's status and the hallmark that applies to your direction. Pools that cannot be guarded are refused here, before any simulation.
+4. **Simulation.** The screen predicts the outcome: the amounts, the baseline, the bound and the margin, where the network allows them. A predicted violation is stated before you sign: the swap would move no tokens, record a violation and suspend the hook. A predicted refusal cannot be sent.
+5. **Confirm and send.** If the router needs an allowance, approve exactly the amount needed. Then confirm that you have reviewed the prediction, and send. Your wallet asks you to sign.
+6. **Status and outcome.** The screen waits for the transaction to be included, then shows the outcome decoded from the receipt, with the transaction hash and block.
+
+A simulation more than a minute old must be repeated before sending. Changing any field discards the simulation.
+
+## A simulation is not a result
+
+The simulation runs against the state at that moment. The pool, the hook, the hallmark or your balance can change before your transaction lands. Only the outcome decoded from the receipt says what happened.
+
+## With the contract directly
 
 1. Approve `AssayRouter` to spend the input token.
 2. Call `AssayRouter.swap` with a `GuardedSwap`: the pool key, direction, `amountSpecified` (negative for exact input), price limit, your own `limitAmount`, recipient, deadline, `hookData`, and optionally a `reporter`.
 
 See [AssayRouter](/docs/architecture/router) for the struct, and [Examples](/docs/developers/examples) for a complete local call.
 
-## Before signing
-
-Simulate the call. A simulation shows whether the swap would execute, record a violation or be refused at the current state. State can change before your transaction lands, so the simulation is a prediction, not a result.
-
 ## Expected output
 
-`Executed` with the amounts, or `ViolationRecorded` (your tokens did not move), or a revert that names the reason. See [Read the result](/docs/users/results).
+Executed within the hallmark, with the amounts; or a violation recorded (your tokens did not move); or a refusal or a non-conforming swap that names the reason and records nothing. See [Read the result](/docs/users/results).
