@@ -69,7 +69,7 @@ Non-goals: protecting swaps that do not go through the Assay router, multi-hop r
 | `AssayRouter` | Guarded execution, measured inner frame, envelope check, settlement, violation reporting | Implemented and tested (G2 passed) |
 | `AssayRegistry` | Hook binding, operator, pinned code hash, hallmarks with timelock, status; ENSv2 `IRegistry` for hook names | Implemented and tested, including on a Sepolia fork |
 | `BondVault` | Native ETH bonds, unbonding, freezing, bounty accounting, burn | Implemented and tested |
-| `AssayResolver` | ENSIP-10 resolver serving records computed from registry and vault state | Implemented and tested, including on a Sepolia fork; internal review done, independent review pending |
+| `AssayResolver` | ENSIP-10 resolver serving records computed from registry and vault state | Implemented and tested, including on a Sepolia fork; reviewed (internal and independent; no external audit) |
 | Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Setup script written and tested on a fork (M3.2); not deployed |
 | SDK, indexer, agents | TypeScript tooling and agents built on the contracts | Planned |
 
@@ -204,7 +204,7 @@ Design points confirmed on the fork:
 - Records for `<label>.<parent>.eth`: `addr` (the hook), and text keys `assay.status` (`registered`, `active`, `suspended`, `revoked`), `assay.hallmark` and `assay.pending` (only while Active), `assay.guardable`, `assay.hook`, `assay.operator`, `assay.codehash`, `assay.strikes`, `assay.bond`, `assay.revocation` (`retired` or `violations`), and ENSIP-24 `data(assay.hallmark)`. All are computed when read; nobody can write them (D-024).
 - `assay.guardable` is `true` only when the router would accept the hook (Active, matching code, bond counting). A hook can read `active` while its bond is already withdrawable; decide on `assay.guardable`.
 - Other text keys (for example agent records) are forwarded to a resolver the operator chooses. Keys starting with `assay.`, in any casing, are never forwarded; failures and malformed answers become empty values.
-- Anyone can publish a name with fake `assay.*` text records elsewhere. Clients must check the name: `AssayResolver.canonicalHook(name)` returns the hook only for a bound name under the Assay parent while the ENS root and the live `.eth` registry route that parent to Assay and `AssayRegistry` owns it; off-chain, `UniversalHelper.findParentRegistry(name)` must be the Assay registry and the registry's binding must agree with the name's address.
+- Anyone can publish a name with fake `assay.*` text records elsewhere. Clients must check the name: `AssayResolver.canonicalHook(name)` returns the hook only for a bound name under the Assay parent while the ENS root and the live `.eth` registry route that parent to Assay and `AssayRegistry` owns it and alone holds the roles that could re-route it; off-chain, `UniversalHelper.findParentRegistry(name)` must be the Assay registry and the registry's binding must agree with the name's address.
 - Labels are first come, first served (decision D-019). A label such as `uniswap.assay.eth` is not proof of affiliation with anyone. The identity of a hook is its full name together with its registered hook address.
 - Reviewers can be given write access to exactly one record key each (`assay.review.<id>`) on a shared `PermissionedResolver` instance.
 
@@ -237,7 +237,7 @@ CLAUDE.md                    Claude Code specific responsibilities
 .hackathonos/                HackathonOS bridge file
 contracts/                   Foundry project
   foundry.toml               compiler and test settings
-  script/                    review resolver setup (not broadcast without approval)
+  script/                    deployment and review resolver setup (not broadcast without approval)
   lib/v4-core/               Uniswap v4-core submodule (pinned)
   src/meter/CurveMeter.sol   hook-free baseline library (BUSL-1.1)
   src/registry/              AssayRegistry, AssayResolver
@@ -317,23 +317,23 @@ The default profile runs 25 random cases per campaign batch (500 in total), 64 f
 | M2.4 | Deployed PoolManager equivalence, worst-case gas, caps (G4) | Tested; caps final (D-018) |
 | M2.5 | Core lifecycle integration | Tested |
 | M2.6 | Phase 2 security review | Reviewed (internal; no external audit) |
-| M3.1, M3.3 | `AssayResolver` and ENS fork suite | Tested; internal review done, independent review pending |
+| M3.1, M3.3 | `AssayResolver` and ENS fork suite | Reviewed (internal and independent; no external audit) |
 | M3.2 | Review resolver setup script | Tested on a fork |
 | M3.4 | Parent name renewal | Decided (D-025) |
-| M4.x, M5.x | Deployment, SDK, indexer, agents | Not started |
+| M4.1 | Deployment scripts | Tested in a fork dry run; not deployed |
+| M4.2 to M4.5, M5.x | SDK, live deployment, indexer, agents | Not started |
 
 The authoritative and current status, including test results, is in [`docs/STATUS.md`](docs/STATUS.md).
 
 ## 18. Roadmap
 
-1. Independent review of `AssayResolver` and the ENS integration.
-2. Deployment scripts (including parent registration duration and expiry monitoring).
-3. Deployment scripts, SDK (including a TypeScript port of the meter), indexer.
-4. Sepolia deployment (after approval), agents and demonstration.
+1. Sepolia deployment, after approval and the two deployment decisions (parent registration duration, review resolver administrator).
+2. SDK (including a TypeScript port of the meter) and indexer.
+3. Agents and demonstration.
 
 ## 19. Security considerations
 
-- No audit has been performed. Do not use this code with real value. An internal review (M2.6, [`docs/reviews/M2.6-security-review.md`](docs/reviews/M2.6-security-review.md)) found five issues, including one critical. Four are fixed with regression tests; the fifth (bounty front-running) is mitigated, with a documented residual risk. The fixes were re-reviewed internally ([`docs/reviews/M2.6-remediation-review.md`](docs/reviews/M2.6-remediation-review.md)). An internal review of the ENS integration ([`docs/reviews/M3-resolver-review.md`](docs/reviews/M3-resolver-review.md)) found two Low issues in the canonical check, both fixed.
+- No audit has been performed. Do not use this code with real value. An internal review (M2.6, [`docs/reviews/M2.6-security-review.md`](docs/reviews/M2.6-security-review.md)) found five issues, including one critical. Four are fixed with regression tests; the fifth (bounty front-running) is mitigated, with a documented residual risk. The fixes were re-reviewed internally ([`docs/reviews/M2.6-remediation-review.md`](docs/reviews/M2.6-remediation-review.md)). An internal review of the ENS integration ([`docs/reviews/M3-resolver-review.md`](docs/reviews/M3-resolver-review.md)) found two Low issues in the canonical check, both fixed. An independent review ([`docs/reviews/M3-independent-review.md`](docs/reviews/M3-independent-review.md)) found three Low issues and one informational issue, fixed and re-reviewed, and one Low issue that depends on a maintainer decision (the review resolver administrator can write any reviewer's record while it holds the role). The independent reviewer was a separate instance of the same AI model, not an external auditor.
 - `CurveMeter` is derived from v4-core `Pool.sol`, licensed BUSL-1.1 until its Change Date (the earlier of 2027-06-15 or a licensor-specified date). Assay deploys it to testnets only before then (decision D-004).
 - Protocol invariants I-1 to I-14 are listed in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) section 4; each milestone names the tests that cover them.
 - Measurement failures are never evidence. A violation can only come from a complete, clean measurement made by the router's own code.
