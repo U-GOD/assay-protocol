@@ -1,0 +1,17 @@
+.figure { margin: 0; }
+.scroll { overflow-x: auto; }
+.svg { display: block; width: 100%; height: auto; }
+.svg text { font-family: var(--font-body); }
+.assay { fill: var(--surface); stroke: var(--accent); stroke-width: 1.75; }
+.external { fill: var(--bg); stroke: var(--rule-strong); stroke-width: 1.25; }
+.title { font-size: 15px; font-weight: 600; fill: var(--ink); }
+.sub { font-size: 12.5px; fill: var(--slate); }
+.edge { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+.head { fill: var(--ink-2); }
+.edgeLabel { font-size: 12.5px; fill: var(--ink-2); }
+.caption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-3); font-size: var(--text-caption); color: var(--slate); }
+.keyAssay, .keyExternal { width: 14px; height: 10px; border-radius: 2px; flex: none; }
+.keyAssay { border: 1.75px solid var(--accent); }
+.keyExternal { border: 1.25px solid var(--rule-strong); margin-left: var(--s-3); }
+/* Below 700 px the diagram keeps a legible size and scrolls horizontally inside its focusable region. */
+@media (max-width: 699px) { .svg { width: 680px; max-width: none; } }
