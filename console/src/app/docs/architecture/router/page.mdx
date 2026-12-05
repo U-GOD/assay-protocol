@@ -1,0 +1,44 @@
+export const metadata = { title: "AssayRouter" };
+
+# AssayRouter
+
+The entry point for guarded swaps.
+
+## Interface
+
+```solidity
+function swap(GuardedSwap calldata params)
+    external
+    returns (Outcome outcome, uint256 amountIn, uint256 amountOut, uint256 inputRefund);
+
+struct GuardedSwap {
+    PoolKey key;
+    bool zeroForOne;
+    int256 amountSpecified;     // negative: exact input; positive: exact output
+    uint160 sqrtPriceLimitX96;
+    uint256 limitAmount;        // minimum output (exact input) or maximum input (exact output)
+    address recipient;
+    uint256 deadline;
+    bytes hookData;
+    address reporter;           // bounty recipient on a violation; zero means the caller
+}
+```
+
+`Outcome` is `Executed` or `ViolationRecorded`. Every other result is a revert.
+
+## Behavior
+
+1. Rejects expired deadlines, zero amounts, native ETH pools and a zero recipient.
+2. Reads `guardView(hook)` from the registry; refuses with `HookNotGuardable` unless Active, code matching and bonded.
+3. Refuses a static pool fee above `maxLpFeePips` (`NonConforming(PoolFeeAboveHallmark)`).
+4. Computes the baseline with `CurveMeter`, capped at `maxSteps` and `maxCrossings` (256 and 64 in the reference deployment).
+5. Runs the real swap inside a measured frame, then checks the envelope.
+6. Settles: pulls the input from the caller and delivers the output to `recipient`. Or, after a clean measurement past the bound, undoes the frame and records the violation.
+
+## Settlement details
+
+The caller pays the input; `recipient` receives the output. `inputRefund` is input currency delivered to the recipient, which happens in exact output when a hook overpays. The trader's own limit is checked against `limitAmount` (`LimitNotMet`).
+
+## Events
+
+`GuardedSwapExecuted`, `ViolationDetected`, `ViolationRecordingFailed`. See [Events](/docs/reference/events).
