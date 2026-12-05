@@ -1,0 +1,15 @@
+export const metadata = { title: "Measurement safety" };
+
+# Measurement safety
+
+Why measurement cannot be turned against an honest hook, within scope.
+
+- **Exact baseline**: bit-exact with the PoolManager, so measurement noise cannot slash.
+- **Same liquidity**: without `beforeSwapReturnDelta`, the trader's full amount goes through the pool, so the baseline and the real swap see the same liquidity.
+- **Frame boundary**: only the router's code produces a violation result. Hook reverts, out-of-gas and malformed returns become failures.
+- **Bounded reads**: at most 256 steps and 64 crossings; beyond that, refused.
+- **Bounded returns**: at most 256 bytes of return data are read from the frame.
+- **Rounding**: favors the hook by at most one unit.
+- **Pool fee**: a static fee above the hallmark is refused before measuring.
+
+What remains: the hook's own logic, for every pool and every `hookData`; and the correctness of `CurveMeter` itself.
