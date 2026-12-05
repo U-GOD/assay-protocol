@@ -1,0 +1,27 @@
+export const metadata = { title: "Limitations" };
+
+# Limitations
+
+The guarantee is deliberately narrow. These limits apply to every guarded swap.
+
+## Scope limits
+
+- Only swaps sent through `AssayRouter` are measured. A hook can behave differently toward other routers, and Assay does not detect that.
+- Single-hop swaps between two ERC-20 tokens only. No native ETH pairs, no multi-hop routes, no fee-on-transfer or rebasing tokens.
+- Custom-curve hooks (`beforeSwapReturnDelta`) and liquidity return-delta hooks cannot be registered.
+- Swaps whose baseline needs more than 256 steps or 64 tick crossings are refused.
+
+## What a result means
+
+- An executed guarded swap says the trader's cost stayed within the hallmark for that swap. It says nothing about other swaps or other routers.
+- A refused swap says nothing about the hook's honesty. Reverts, partial fills and limits record nothing.
+- A hallmark is a declaration; a label is first come, first served and proves no affiliation; a review is one reviewer's statement.
+
+## Economic limits
+
+- The bond deters; it does not insure. Nobody is compensated from it.
+- Bounties are first come, first served. Anyone who sees a pending report can resend it with their own address as reporter.
+
+## Project status
+
+No external audit. All reviews are internal. Nothing is deployed on a public network. See [Known limitations](/docs/security/limitations) for the security view.
