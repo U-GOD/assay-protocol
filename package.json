@@ -1,0 +1,13 @@
+{
+  "name": "assay-protocol",
+  "private": true,
+  "description": "Workspace root for the Assay TypeScript packages. Contracts live in contracts/ (Foundry).",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "console:dev": "pnpm --filter console dev",
+    "console:build": "pnpm --filter console build"
+  }
+}
