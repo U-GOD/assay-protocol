@@ -16,6 +16,7 @@ import {AssayRouter} from "../../src/router/AssayRouter.sol";
 import {BondVault} from "../../src/vault/BondVault.sol";
 import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
 import {IAssayRouter} from "../../src/interfaces/IAssayRouter.sol";
+import {IENSv2Registry} from "../../src/interfaces/IENSv2Registry.sol";
 import {SepoliaPoolManager} from "./SepoliaPoolManager.sol";
 import {OwnedBaitHook} from "../fixtures/hooks/OwnedBaitHook.sol";
 
@@ -39,6 +40,17 @@ interface IETHRegistryLive {
     function setResolver(uint256, address) external;
     function getTokenId(uint256) external view returns (uint256);
     function ownerOf(uint256) external view returns (address);
+}
+
+struct RenewData {
+    string label;
+    uint64 duration;
+    bytes32 referrer;
+}
+
+interface IETHRenewer {
+    function renew(RenewData calldata rd, address paymentToken) external;
+    function GRACE_PERIOD() external view returns (uint64);
 }
 
 interface IUniversalResolverV2 {
@@ -95,6 +107,7 @@ contract AssayEnsForkTest is SepoliaPoolManager {
     IUniversalResolverV2 internal constant UR = IUniversalResolverV2(0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe);
     IUniversalHelper internal constant HELPER = IUniversalHelper(0xd453e5Bdb62CC3beA84341B1e306319C8Ffd7DFe);
     address internal constant USDC = 0x240b0316Df57887DBBE58b586508b19e633a14aa;
+    address internal constant ROOT_REGISTRY = 0xB458D6a3a77919449d03e7A6903C26827c1eC43f;
     address internal constant PERMISSIONED_RESOLVER_IMPL = 0x115eb53F0c60696633855F90b138178Fb40b2b2C;
 
     bytes4 internal constant ADDR = 0x3b3b57de;
@@ -146,7 +159,7 @@ contract AssayEnsForkTest is SepoliaPoolManager {
         registry = new AssayRegistry(address(ETH_REGISTRY));
         vault = new BondVault(registry, 0.05 ether);
         router = new AssayRouter(manager, registry, 256, 64);
-        resolver = new AssayResolver(registry, address(review));
+        resolver = new AssayResolver(registry, IENSv2Registry(ROOT_REGISTRY), address(review));
         parent = _freeLabel("assaym3x");
         registry.initialize(parent, address(resolver), address(router), address(vault));
         _register2LD(parent, address(registry), address(registry), address(resolver));
@@ -275,6 +288,7 @@ contract AssayEnsForkTest is SepoliaPoolManager {
     // ------------------------------------------------------------------
 
     function test_namespaceWiring_onLiveEns() public view {
+        assertEq(IENSv2Registry(ROOT_REGISTRY).getSubregistry("eth"), address(ETH_REGISTRY), "root routes eth");
         assertEq(ETH_REGISTRY.getSubregistry(parent), address(registry), "subregistry");
         assertEq(ETH_REGISTRY.getResolver(parent), address(resolver), "parent resolver");
         uint256 tokenId = ETH_REGISTRY.getTokenId(uint256(keccak256(bytes(parent))));
@@ -548,4 +562,104 @@ contract AssayEnsForkTest is SepoliaPoolManager {
         assertEq(ch, address(0), "never canonical");
         assertTrue(HELPER.findParentRegistry(n) != address(registry), "client check rejects it too");
     }
+
+    // ------------------------------------------------------------------
+    // Parent ownership and renewal (Q-002, D-025)
+    // ------------------------------------------------------------------
+
+    function _waitUntilAvailable() internal {
+        uint256 waited;
+        while (!REGISTRAR.isAvailable(parent) && waited < 400 days) {
+            waited += 1 days;
+            t += 1 days;
+            vm.warp(t);
+        }
+        assertTrue(REGISTRAR.isAvailable(parent), "label never became available");
+    }
+
+    function _parentOwner() internal view returns (address) {
+        return ETH_REGISTRY.ownerOf(ETH_REGISTRY.getTokenId(uint256(keccak256(bytes(parent)))));
+    }
+
+    /// Review finding R-01: after the parent is lost, a new owner can point it at the Assay registry and resolver.
+    /// Records are then still computed by Assay, but the new owner can change the routing at any moment, so the name
+    /// must not be reported as canonical.
+    function test_R01_parentRoutedToAssayByAnotherOwner_notCanonical() public {
+        _register("bait");
+        _bondAndActivate();
+        bytes memory n = _hookName("bait");
+        t += PARENT_DURATION;
+        vm.warp(t);
+        _waitUntilAvailable();
+        _register2LD(parent, stranger, address(registry), address(resolver));
+        assertEq(_parentOwner(), stranger);
+        assertEq(ETH_REGISTRY.getSubregistry(parent), address(registry));
+        assertEq(_text(n, "assay.status"), "active", "records still computed by Assay");
+        (address ch,) = resolver.canonicalHook(n);
+        assertEq(ch, address(0), "Assay no longer controls the parent");
+    }
+
+    /// Anyone can renew the parent through the live registrar, paying the fee; ownership and wiring are unchanged.
+    function test_renewal_permissionless_keepsOwnershipAndWiring() public {
+        _register("bait");
+        bytes memory n = _hookName("bait");
+        IMintable(USDC).mint(stranger, 1_000e6);
+        vm.startPrank(stranger);
+        IMintable(USDC).approve(address(REGISTRAR), type(uint256).max);
+        IETHRenewer(address(REGISTRAR)).renew(RenewData(parent, 365 days, bytes32(0)), USDC);
+        vm.stopPrank();
+        assertEq(_parentOwner(), address(registry));
+        // A year after the original expiry the namespace still resolves.
+        t += PARENT_DURATION + 300 days;
+        vm.warp(t);
+        assertEq(ETH_REGISTRY.getSubregistry(parent), address(registry));
+        assertEq(_addr(n), address(hook));
+        (address ch,) = resolver.canonicalHook(n);
+        assertEq(ch, address(hook));
+    }
+
+    /// Recovery inside the grace period: names stop resolving at expiry, and a renewal by anyone restores them with
+    /// the same owner and wiring.
+    function test_renewal_inGrace_restoresNamespace() public {
+        _register("bait");
+        bytes memory n = _hookName("bait");
+        assertEq(IETHRenewer(address(REGISTRAR)).GRACE_PERIOD(), 28 days);
+        t += PARENT_DURATION + 27 days;
+        vm.warp(t);
+        (address ch,) = resolver.canonicalHook(n);
+        assertEq(ch, address(0), "expired: not canonical");
+        assertFalse(REGISTRAR.isAvailable(parent), "still in grace");
+        IMintable(USDC).mint(stranger, 1_000e6);
+        vm.startPrank(stranger);
+        IMintable(USDC).approve(address(REGISTRAR), type(uint256).max);
+        IETHRenewer(address(REGISTRAR)).renew(RenewData(parent, 365 days, bytes32(0)), USDC);
+        vm.stopPrank();
+        assertEq(_parentOwner(), address(registry));
+        assertEq(ETH_REGISTRY.getSubregistry(parent), address(registry));
+        assertEq(_addr(n), address(hook));
+        (ch,) = resolver.canonicalHook(n);
+        assertEq(ch, address(hook), "restored");
+    }
+
+    /// Recovery after release, if nobody else took the label: anyone can register it again with the registry as owner
+    /// and the same wiring, which restores every hook name (the registry accepts the token from the .eth registry).
+    function test_recovery_afterRelease_reRegisterToRegistry() public {
+        _register("bait");
+        bytes memory n = _hookName("bait");
+        t += PARENT_DURATION;
+        vm.warp(t);
+        _waitUntilAvailable();
+        vm.prank(stranger);
+        this.registerFor(parent, address(registry), address(registry), address(resolver));
+        assertEq(_parentOwner(), address(registry));
+        assertEq(_addr(n), address(hook));
+        (address ch,) = resolver.canonicalHook(n);
+        assertEq(ch, address(hook));
+    }
+
+    /// External entry so a test can register from a different caller context.
+    function registerFor(string calldata label, address owner, address sub, address res) external {
+        _register2LD(label, owner, sub, res);
+    }
 }
+
