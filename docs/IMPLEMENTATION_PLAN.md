@@ -460,7 +460,7 @@ Open: cap values (D-018, Proposed; confirmed in M2.4).
 
 ### 5.5 AssayResolver (`contracts/src/registry/AssayResolver.sol`)
 
-Status: **Implemented** in M3.1 (`contracts/src/registry/AssayResolver.sol`), details in D-024; reviewed by the implementing agent (`docs/reviews/M3-resolver-review.md`), independent sign-off pending. Constructor `(AssayRegistry registry, IENSv2Registry rootRegistry, address reviewResolver)`; no owner, no setter.
+Status: **Implemented** in M3.1 (`contracts/src/registry/AssayResolver.sol`), details in D-024; reviewed by the implementing agent (`docs/reviews/M3-resolver-review.md`) and independently (`docs/reviews/M3-independent-review.md`, fixes reviewed again). Constructor `(AssayRegistry registry, IENSv2Registry rootRegistry, address reviewResolver)`; no owner, no setter.
 
 - `resolve(bytes name, bytes data) returns (bytes)` (ENSIP-10, interface `0x9061b923`). Reverts `NodeMismatch` if the node in `data` is not the namehash of `name`.
 - Records for a bound hook name `<label>.<parent>.eth`:
@@ -485,9 +485,9 @@ Status: **Implemented** in M3.1 (`contracts/src/registry/AssayResolver.sol`), de
 
 - Parent name: `text(description)` only; no Assay records.
 - Any other name (unbound sibling, deeper name): empty results, never forwarded.
-- Forwarding uses `staticcall` with 100,000 gas, at most 4,096 return bytes and a validated string encoding; failures return empty values.
+- Forwarding uses `staticcall` with 300,000 gas, at most 4,096 return bytes and a validated string encoding; failures return empty values. `assay.review.<id>` is forwarded only if the name has its own record in the review resolver (`getRecordId`), never from its default record.
 - Other record types revert `UnsupportedSelector`; malformed names revert `InvalidName`.
-- `canonicalHook(bytes name) returns (address hook, Status status)`: nonzero only for an exact bound hook name while the ENS root routes `eth` to the registry's `.eth` registry, that registry routes the parent to this registry and resolver, and `AssayRegistry` owns the parent token; any ENS revert counts as not canonical (D-024).
+- `canonicalHook(bytes name) returns (address hook, Status status)`: nonzero only for an exact bound hook name while the ENS root routes `eth` to the registry's `.eth` registry, that registry routes the parent to this registry and resolver, `AssayRegistry` owns the parent token, and it is the only holder of the parent's routing roles; any ENS revert or malformed answer counts as not canonical (D-024).
 
 ### 5.6 Review resolver
 
@@ -690,7 +690,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Files: `contracts/src/registry/AssayResolver.sol`, `contracts/test/registry/AssayResolver.t.sol`.
 - Invariants: I-12, I-13.
 - Acceptance: every record in section 5.5 tested in every status; node mismatch; deeper and sibling names; forwarding failure returns empty; `assay.*` keys never forwarded.
-- Implemented 2026-12-05: `AssayResolverTest` (40 tests, real registry and vault). Review `docs/reviews/M3-resolver-review.md`: R-01 and R-02 (Low) fixed.
+- Implemented 2026-12-05: `AssayResolverTest` (41 tests, real registry and vault). Review `docs/reviews/M3-resolver-review.md`: R-01 and R-02 (Low) fixed. Independent review `docs/reviews/M3-independent-review.md`: IR-02 to IR-05 fixed and re-reviewed (`M3IndependentReviewTest`, `M3PostFixReviewTest`); IR-01 is decision Q-006.
 
 #### M3.2 Review resolver setup (task package for Cursor)
 - Owner: Cursor. Reviewer: Claude Code. Complexity: M. Dependencies: M3.1.
@@ -704,7 +704,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Objective: port the G3 fork tests (`research/feasibility/g3/G3Fork.t.sol`) to the production registry and resolver, including the null-resolver hazard as a documented regression (testing that the production design does not leak).
 - Files: `contracts/test/fork/AssayEns.fork.t.sol`.
 - Acceptance: passes at fork block `12265490` and at a current block.
-- 2026-12-05: written by Claude Code at the maintainer's direction (M3 brief) as `AssayEnsForkTest`, with the production router on the deployed PoolManager. 14 tests, passing at block 12275366. Block 12265490 needs an archive endpoint (the public endpoint refuses state older than a few thousand blocks); not yet run there.
+- 2026-12-05: written by Claude Code at the maintainer's direction (M3 brief) as `AssayEnsForkTest`, with the production router on the deployed PoolManager. 16 tests (including IR-05 on live ENS and IR-02/IR-03 on the live review resolver), passing at block 12275583. Block 12265490 needs an archive endpoint (the public endpoint refuses state older than a few thousand blocks); not yet run there.
 
 #### M3.4 Parent name renewal (Q-002)
 - Owner: Claude Code. Complexity: M. Dependencies: none.
@@ -716,6 +716,10 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 
 #### M4.1 Deployment scripts (Cursor)
 - Files: `contracts/script/Deploy.s.sol`. Deploys the review resolver (`ReviewResolverSetup`, M3.2) first, then registry, vault, `AssayResolver(registry, RootRegistry, reviewResolver)`, router; registers the parent name (commit, wait 60 s, register) with owner and subregistry `AssayRegistry` and resolver `AssayResolver`, for the duration the maintainer sets (D-025); wires everything; writes `deployments/sepolia.json` including the parent expiry. Acceptance: full dry run on a fork, ending with `canonicalHook` true for a test hook name.
+- 2026-12-05: implemented by Claude Code at the maintainer's direction. `contracts/script/Deploy.s.sol` (library `AssayDeployment`, script `Deploy`), fork dry run `contracts/test/fork/Deploy.fork.t.sol` (9 tests).
+  - Two phases. `commit()` checks the chain, every external code hash, root routing and the configuration, predicts the five addresses from the deployer's next nonce, and sends only the ENS commitment (which binds owner, subregistry and resolver). `deployAndRegister()` (60 s to 1 day later) refuses to start unless the deployer's nonce, the commitment age, the configuration and the label still match; creates the review resolver proxy, registry, vault, resolver and router (all creations first, so the prediction holds), initializes the registry, registers the parent to `AssayRegistry`, grants reviewer keys, hands the review admin role to `REVIEW_ADMIN` (or renounces it), and runs `verify`.
+  - `check()` re-runs every post-deployment check at any time: wiring, constructor values, router caps, review resolver implementation and root roles, ENS routing, ownership and sole routing roles, canonical name, parent expiry.
+  - Required inputs with no default: `PARENT_LABEL` (Q-005), `PARENT_DURATION` and `REVIEW_ADMIN` (maintainer decisions, D-025 and Q-006), `PARENT_SECRET`, `DEPLOYER`. Signing is by `--account` or `--ledger`; the script never reads a private key. The manifest records deployer, first nonce, addresses, commitment, parent token and expiry, and never the secret.
 
 #### M4.2 SDK core (Cursor)
 - Files: `sdk/package.json`, `sdk/tsconfig.json`, `sdk/src/*.ts`, `sdk/test/*.test.ts`. Acceptance: section 5.7 functions with vitest tests against an anvil fork.
@@ -762,7 +766,7 @@ These are isolated and safe. Each produces one or more new files; none touches c
 
 ## 10. Sequencing, parallelism and critical path
 
-Critical path (Claude Code): M0.2, M1.1, M1.2, M2.1, M2.3 (with M2.3a), M2.4, M2.2, M2.5, M2.6, then M3.1. As of 2026-12-05 the next milestone is M4.1 (deployment scripts, including parent registration duration and expiry check per D-025), after independent sign-off of M3.1 and M3.3. These are done first and in this order. On 2026-12-04 the router (G2) and gas characterization (G4) were moved ahead of the vault because they were the largest open risks; the router depends only on the vault's `isBonded`/`onViolation`, provided by a mock until M2.5. M3.4 can be done by Claude Code whenever it is waiting on review or reaching a natural break.
+Critical path (Claude Code): M0.2, M1.1, M1.2, M2.1, M2.3 (with M2.3a), M2.4, M2.2, M2.5, M2.6, then M3.1. As of 2026-12-05 M3 is reviewed and M4.1 is tested; the next milestone is M4.4 (live Sepolia deployment), which needs the maintainer's approval and the two deployment decisions (parent duration, Q-006), after review of M4.1. M4.2 (SDK) can proceed in parallel. These are done first and in this order. On 2026-12-04 the router (G2) and gas characterization (G4) were moved ahead of the vault because they were the largest open risks; the router depends only on the vault's `isBonded`/`onViolation`, provided by a mock until M2.5. M3.4 can be done by Claude Code whenever it is waiting on review or reaching a natural break.
 
 Work that can run in parallel without touching Claude-owned files:
 
