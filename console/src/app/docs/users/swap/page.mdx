@@ -1,0 +1,26 @@
+export const metadata = { title: "Make a guarded swap" };
+
+# Make a guarded swap
+
+## Purpose
+
+Swap through a registered hook with Assay's guarantee.
+
+<Source kind="planned" />
+
+The application's swap screen is planned. The contract call is available now.
+
+## Steps
+
+1. Approve `AssayRouter` to spend the input token.
+2. Call `AssayRouter.swap` with a `GuardedSwap`: the pool key, direction, `amountSpecified` (negative for exact input), price limit, your own `limitAmount`, recipient, deadline, `hookData`, and optionally a `reporter`.
+
+See [AssayRouter](/docs/architecture/router) for the struct, and [Examples](/docs/developers/examples) for a complete local call.
+
+## Before signing
+
+Simulate the call. A simulation shows whether the swap would execute, record a violation or be refused at the current state. State can change before your transaction lands, so the simulation is a prediction, not a result.
+
+## Expected output
+
+`Executed` with the amounts, or `ViolationRecorded` (your tokens did not move), or a revert that names the reason. See [Read the result](/docs/users/results).
