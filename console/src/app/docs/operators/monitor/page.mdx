@@ -1,0 +1,37 @@
+export const metadata = { title: "Monitor your hook" };
+
+# Monitor your hook
+
+## Purpose
+
+Notice problems before traders or reporters do.
+
+## What to watch
+
+| Signal | Where |
+| --- | --- |
+| Status and guardability | `statusOf(hook)`, `guardView(hook)`, or ENS `assay.status` and `assay.guardable` |
+| Bond | `bondOf(hook)`, `isBonded(hook)` |
+| Queued hallmark | `pendingHallmark(hook)` or `assay.pending` |
+| Violations | `ViolationDetected` from the router; `ViolationRecorded` from the registry; `Frozen` from the vault |
+| Executed swaps | `GuardedSwapExecuted` with your hook as the indexed `hook` topic |
+
+## Steps
+
+<Source kind="example" />
+
+```
+cast call $REGISTRY "statusOf(address)(uint8)" $HOOK --rpc-url $RPC_URL
+cast call $VAULT "isBonded(address)(bool)" $HOOK --rpc-url $RPC_URL
+cast logs --from-block $DEPLOYMENT_BLOCK --address $ROUTER \
+  "GuardedSwapExecuted(bytes32 indexed poolId, address indexed hook, address indexed trader, uint256 amountIn, uint256 amountOut, uint256 inputRefund, uint256 baselineAmount)" \
+  --rpc-url $RPC_URL
+```
+
+## Margin
+
+Compare each executed swap's delivered amount with `baselineAmount` from the event. A margin that approaches your allowance means some input moves your cost close to the bound.
+
+## Limitations
+
+The application's operator screens are planned (`/app/operate`). Until then, monitoring uses contract calls and events.
