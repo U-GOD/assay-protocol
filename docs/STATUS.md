@@ -2,7 +2,7 @@
 
 This file is the only place where task state is tracked. Task definitions, owners and acceptance criteria are in `docs/IMPLEMENTATION_PLAN.md` section 9. Status meanings are in `AGENTS.md` section 13. Update a row and commit this file on its own whenever a task changes state.
 
-Last updated: 2026-12-04 by Claude Code.
+Last updated: 2026-12-05 by Claude Code.
 
 ## Task board
 
@@ -24,17 +24,18 @@ Last updated: 2026-12-04 by Claude Code.
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | REVIEWED | 2026-12-05 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final; covered by the M2.6 review, accepted 2026-12-05 |
 | M2.5 | Core integration tests | Claude Code | REVIEWED | 2026-12-05 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3); covered by the M2.6 review, accepted 2026-12-05 |
 | M2.6 | Phase 2 security review | Claude Code | REVIEWED | 2026-12-05 | Accepted on the maintainer's instruction (`docs/reviews/M2.6-remediation-review.md` 12.8): no unresolved blocker; residual T-01, N-02, N-03 by design; evidence gaps P-01 (historical) and same-agent review; no external audit |
-| M3.1 | AssayResolver | Claude Code | TESTED | 2026-12-05 | 40 tests; internal review `docs/reviews/M3-resolver-review.md` (R-01, R-02 Low, fixed); stays TESTED until independent review |
-| M3.2 | Review resolver setup | Claude Code (reassigned from Cursor on 2026-12-05; Cursor had not started, so Cursor must not start it) | TESTED | 2026-12-05 | `contracts/script/SetupReviewResolver.s.sol`, `ReviewResolverForkTest` 6 tests; not deployed; Q-006 open |
-| M3.3 | ENS fork suite | Claude Code (reassigned from Cursor by the M3 brief) | TESTED | 2026-12-05 | `AssayEnsForkTest` 14 tests at block 12275366; pinned block 12265490 needs an archive endpoint (not run); stays TESTED until independent review |
+| M3.1 | AssayResolver | Claude Code | REVIEWED | 2026-12-05 | 41 unit tests plus 14 review tests; internal review (R-01, R-02) and independent review `docs/reviews/M3-independent-review.md` (IR-02 to IR-05 fixed, fixes re-reviewed; IR-01 is Q-006); reviewer is a separate instance of the same model; no external audit |
+| M3.2 | Review resolver setup | Claude Code (reassigned from Cursor on 2026-12-05; Cursor had not started, so Cursor must not start it) | TESTED | 2026-12-05 | `contracts/script/SetupReviewResolver.s.sol` (now composable steps, admin hand-off), `ReviewResolverForkTest` 6 tests; covered by the independent review (IR-01); not deployed; Q-006 open |
+| M3.3 | ENS fork suite | Claude Code (reassigned from Cursor by the M3 brief) | REVIEWED | 2026-12-05 | `AssayEnsForkTest` 16 tests at block 12275583 (IR-05 reproduced on live ENS); independent review as M3.1; pinned block 12265490 needs an archive endpoint (not run) |
 | M3.4 | Parent name renewal (Q-002) | Claude Code | COMPLETE | 2026-12-05 | D-025: permissionless renewal through the live registrar, long registration, monitoring; no registry change; fork tests for renewal, grace recovery and re-registration |
-| M4.1 to M4.5 | Deployment scripts, SDK, live deployment, indexer | Cursor | NOT STARTED | | |
+| M4.1 | Deployment scripts | Claude Code (reassigned from Cursor by the maintainer's 2026-12-05 brief; Cursor must not start it) | TESTED | 2026-12-05 | `contracts/script/Deploy.s.sol`; `DeployForkTest` 9 tests at block 12275776 (acceptance: `canonicalHook` true on the new deployment); `forge script` phase 1 simulated without broadcast; nothing deployed; needs review by someone other than Claude Code |
+| M4.2 to M4.5 | SDK, live deployment, indexer | Cursor | NOT STARTED | | M4.4 blocked on B3, B8 |
 | M5.1 to M5.6 | Agents, MCP, console, submission | Cursor, DeepSeek | NOT STARTED | | |
 | DS-1 | Specification consistency check | DeepSeek | NOT STARTED | | ready |
 | DS-2 | Glossary | DeepSeek | NOT STARTED | | ready |
 | DS-3 | Reproduction guide | DeepSeek | NOT STARTED | | ready |
 | DS-4 | Router specification review | DeepSeek | NOT STARTED | | ready (M2.3 implemented) |
-| DS-5 | Integration examples | DeepSeek | NOT STARTED | | waits for M3.1 REVIEWED |
+| DS-5 | Integration examples | DeepSeek | NOT STARTED | | ready (M3.1 REVIEWED 2026-12-05) |
 | DS-6 | Uniswap feedback draft | DeepSeek | NOT STARTED | | waits for M2.6 |
 
 ## Blockers
@@ -46,7 +47,8 @@ Last updated: 2026-12-04 by Claude Code.
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Resolved 2026-12-05 by D-025 (renewal path); the initial registration duration is set by the maintainer at M4.4 | | |
 | B6 | Resolved 2026-12-05: M2.6 accepted (review 12.8) | | |
-| B7 | Independent review of M3.1 and M3.3 (`AssayResolver`, ENS integration): the only review so far is by the implementing agent | M3.1 and M3.3 REVIEWED, M4.4 | maintainer or an independent reviewer |
+| B7 | Resolved 2026-12-05: independent review `docs/reviews/M3-independent-review.md`, fixes re-reviewed after implementation | | |
+| B8 | Deployment decisions: parent registration duration (`PARENT_DURATION`, D-025), review resolver administrator (`REVIEW_ADMIN`, Q-006), parent label (Q-005). The script has no defaults for them | M4.4 | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -58,7 +60,7 @@ Last updated: 2026-12-04 by Claude Code.
 | Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
 | Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | resolved: 256 and 64 (D-018 final) |
 | Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
-| Q-006 | Review resolver admin: keep with the maintainer or renounce after onboarding reviewers | maintainer (M3.2) | open |
+| Q-006 | Review resolver admin: keep, move to another account (for example a multisig), or renounce after onboarding reviewers. While held, the admin can write any reviewer's key (IR-01). `REVIEW_ADMIN` in `Deploy.s.sol` | maintainer (M3.2) | open; recommendation in the twelfth handoff entry |
 | Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
 | Q-008 | Native ETH pairs in a later version | Claude Code | deferred (v1 unsupported) |
 | Q-009 | Burn mechanism: lock in the vault (draft, implemented) or transfer to a burn address | maintainer | open; M2.6 found no security reason to change the locked counter |
@@ -75,6 +77,10 @@ Recorded results. Commands run from `contracts/`.
 | Date | Command | Result |
 |---|---|---|
 | 2026-12-04 | `forge build` | success (solc 0.8.26, via_ir) |
+| 2026-12-05 | `forge test` (grouped build) after the independent-review fixes and M4.1 | 378 of 378, 3 suites skipped (AssayEns, ReviewResolver, Deploy fork suites, no `SEPOLIA_RPC_URL`), 25 suites; deep: resolver and review fuzzes 5,000 runs each, 55 of 55 |
+| 2026-12-05 | fork suites with the public endpoint at the current block | `AssayEnsForkTest` 16 of 16 (block 12275583), `ReviewResolverForkTest` 6 of 6 and `DeployForkTest` 9 of 9 (block 12275776); `DeployedPoolManagerBoundsTest` not rerun (unaffected); block 12265490 not run (archive) |
+| 2026-12-05 | `forge script script/Deploy.s.sol --tc Deploy --sig "commit()"` against Sepolia, no `--broadcast`, throwaway deployer and secret | simulation complete: one transaction (ENS commitment), manifest written to the ignored `deployments/dry-run/` |
+| 2026-12-05 | independent-review fix mutations (each fix reverted alone) | IR-05, IR-02, IR-03, IR-04: each caught by its regression test; source restored byte for byte |
 | 2026-12-05 | `forge test` after the M3 review fixes and M3.2 | 363 of 363, 2 suites skipped (AssayEns and ReviewResolver fork suites, no `SEPOLIA_RPC_URL`), 22 suites; deep: resolver fuzzes 5,000 each, registration fuzz 10,000, vault invariants 1,000 x 100 |
 | 2026-12-05 | fork suites at block 12275366 with the public endpoint (`SEPOLIA_FORK_BLOCK=12275366`) | `AssayEnsForkTest` 14 of 14, `ReviewResolverForkTest` 6 of 6, `DeployedPoolManagerBoundsTest` 11 of 11; the live-fork differential campaign was stopped (too slow on the public endpoint, G4 section 1; it passes offline on the recorded bytecode); block 12265490 not run (archive) |
 | 2026-12-05 | `forge test` after M3.1 (`AssayResolver`) | 360 of 360, 1 skipped (live ENS fork suite without `SEPOLIA_RPC_URL`), 21 suites; deep: resolver fuzzes 5,000 runs each; resolver mutations: 6 of 7 caught, the seventh equivalent |
@@ -275,3 +281,14 @@ Template:
 - Ready for DeepSeek: none until M3.1 is REVIEWED (DS-5).
 - Commit-order note: the `AssayResolver` commit changes the constructor, so `test/registry/AssayResolver.t.sol` and `test/fork/AssayEns.fork.t.sol` do not compile between that commit and their own two commits that follow it; the commit message says so. Every other commit compiles.
 - Notes: next exact milestone is independent review of M3.1 and M3.3 (B7), then M4.1. Do not start the Candor rename or frontend work until B7 is closed (maintainer instruction).
+
+### 2026-12-05, Claude Code (twelfth entry: B7 closed, M4.1)
+- Last completed: independent M3 review (B7 resolved), M3.1 and M3.3 REVIEWED; M4.1 TESTED (reassigned to Claude Code by the maintainer's brief).
+- Review: a fresh agent instance with no M3 involvement, barred from the earlier review, found IR-01 to IR-05 (no Critical, High or Medium). Claude Code verified each against contracts-v2 `0f10caf` before fixing; the same independent reviewer then reviewed the fix commits and added `M3PostFixReview.t.sol`. Limit: same model, not an external audit.
+- Files changed: `contracts/src/registry/AssayResolver.sol` (sole-assignee check, low-level ENS reads, review record gating, `FORWARD_GAS` 300,000), resolver tests and stubs, `test/review/M3IndependentReview.t.sol` and `M3PostFixReview.t.sol` (new), `test/fork/AssayEns.fork.t.sol`, `script/SetupReviewResolver.s.sol` (split into steps, admin hand-off), `script/Deploy.s.sol` and `test/fork/Deploy.fork.t.sol` (new), `foundry.toml` (manifest write permission), `.gitignore` (dry-run manifests), docs (review record, D-024 amendment, D-025 recovery note, plan, operators, deployments, README).
+- Commit-order note: between `3891753` (resolver fix) and `b090f66`, two unit tests fail at runtime (they assumed the old behavior); every commit compiles.
+- Decisions made: none of the maintainer's. Parent duration and review admin are required inputs of the script with no default.
+- Open: B8 (parent duration, Q-006, Q-005), B3 (approval for M4.4), review of M4.1 by someone other than Claude Code.
+- Recommendations for B8: parent duration 10 years (315,360,000 s; 45 MockUSDC at current prices; a lapse is the main identity risk and longer costs nothing on Sepolia); `REVIEW_ADMIN` a maintainer multisig or hardware-wallet account rather than the deploying key, renouncing with `revokeRootRoles` once the reviewer set is final (the M5.4 reviewer agent comes after M4.4, so renouncing at deployment would prevent onboarding it).
+- Next milestone (plan section 10): M4.4 live Sepolia deployment, after M4.1 review, B8 and approval (B3). M4.2 SDK can start in parallel (Cursor).
+- Ready for DeepSeek: DS-5 (M3.1 REVIEWED).
