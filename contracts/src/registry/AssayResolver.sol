@@ -12,6 +12,13 @@ import {AssayRegistry} from "./AssayRegistry.sol";
 interface IENSv2TokenRegistry {
     function getTokenId(uint256 anyId) external view returns (uint256);
     function ownerOf(uint256 tokenId) external view returns (address);
+    function isOnlyAssignee(uint256 anyId, uint256 roleBitmap, address account) external view returns (bool);
+}
+
+/// @dev The review resolver's record lookup (PermissionedResolver, contracts-v2 0f10caf): 0 means the node has no
+///      record of its own and reads would fall back to the default record.
+interface IReviewRecordIds {
+    function getRecordId(bytes32 node) external view returns (uint256);
 }
 
 /// @title AssayResolver
@@ -27,8 +34,9 @@ contract AssayResolver {
     using Strings for uint256;
     using Strings for address;
 
-    /// @notice Gas forwarded to a records resolver or the review resolver per call.
-    uint256 public constant FORWARD_GAS = 100_000;
+    /// @notice Gas forwarded to a records resolver or the review resolver per call. Enough to read a record that fills
+    ///         `MAX_FORWARD_RETURN` from storage (independent review IR-03).
+    uint256 public constant FORWARD_GAS = 300_000;
     /// @notice Largest return payload accepted from a forwarded call, in bytes.
     uint256 public constant MAX_FORWARD_RETURN = 4096;
 
@@ -38,6 +46,9 @@ contract AssayResolver {
     bytes4 internal constant DATA = 0xecbfada3; // data(bytes32,string), ENSIP-24
     bytes4 internal constant RESOLVE = 0x9061b923; // resolve(bytes,bytes), ENSIP-10
     uint256 internal constant COIN_TYPE_ETH = 60;
+    /// @dev `RegistryRolesLib` (contracts-v2 0f10caf): ROLE_SET_SUBREGISTRY, ROLE_SET_RESOLVER and their admin roles.
+    ///      Whoever holds one of these on the parent token can re-route the namespace.
+    uint256 internal constant PARENT_ROUTING_ROLES = (1 << 20) | ((1 << 20) << 128) | (1 << 24) | ((1 << 24) << 128);
 
     /// @notice The registry whose state every record is computed from.
     AssayRegistry public immutable registry;
@@ -128,35 +139,37 @@ contract AssayResolver {
         return (h, registry.statusOf(h));
     }
 
-    /// @dev True only while the live ENS tree routes `<parent>.eth` to this registry and resolver and the registry
-    ///      owns the parent token (review findings R-01, R-02). Any revert from an ENS registry counts as false.
+    /// @dev True only while the live ENS tree routes `<parent>.eth` to this registry and resolver, the registry owns
+    ///      the parent token, and the registry is the only holder of the roles that can re-route it (review findings
+    ///      R-01, R-02, IR-05). Any revert or malformed answer from an ENS registry counts as false (IR-04).
     function _controlsParent() internal view returns (bool) {
         address eth = registry.ethRegistry();
         string memory parent = registry.parentLabel();
-        try rootRegistry.getSubregistry("eth") returns (address a) {
-            if (a != eth) return false;
-        } catch {
-            return false;
-        }
-        try IENSv2Registry(eth).getSubregistry(parent) returns (address a) {
-            if (a != address(registry)) return false;
-        } catch {
-            return false;
-        }
-        try IENSv2Registry(eth).getResolver(parent) returns (address a) {
-            if (a != address(this)) return false;
-        } catch {
-            return false;
-        }
-        try IENSv2TokenRegistry(eth).getTokenId(uint256(keccak256(bytes(parent)))) returns (uint256 tokenId) {
-            try IENSv2TokenRegistry(eth).ownerOf(tokenId) returns (address owner) {
-                return owner == address(registry);
-            } catch {
-                return false;
-            }
-        } catch {
-            return false;
-        }
+        uint256 reg = uint256(uint160(address(registry)));
+        (bool ok, uint256 w) = _ensRead(address(rootRegistry), abi.encodeCall(IENSv2Registry.getSubregistry, ("eth")));
+        if (!ok || w != uint256(uint160(eth))) return false;
+        (ok, w) = _ensRead(eth, abi.encodeCall(IENSv2Registry.getSubregistry, (parent)));
+        if (!ok || w != reg) return false;
+        (ok, w) = _ensRead(eth, abi.encodeCall(IENSv2Registry.getResolver, (parent)));
+        if (!ok || w != uint256(uint160(address(this)))) return false;
+        (ok, w) = _ensRead(eth, abi.encodeCall(IENSv2TokenRegistry.getTokenId, (uint256(keccak256(bytes(parent))))));
+        if (!ok) return false;
+        uint256 tokenId = w;
+        (ok, w) = _ensRead(eth, abi.encodeCall(IENSv2TokenRegistry.ownerOf, (tokenId)));
+        if (!ok || w != reg) return false;
+        (ok, w) = _ensRead(
+            eth, abi.encodeCall(IENSv2TokenRegistry.isOnlyAssignee, (tokenId, PARENT_ROUTING_ROLES, address(registry)))
+        );
+        return ok && w == 1;
+    }
+
+    /// @dev Static call returning one word. False on revert or on a return shorter than a word, so a malformed answer
+    ///      cannot make the canonical check revert.
+    function _ensRead(address target, bytes memory payload) internal view returns (bool ok, uint256 word) {
+        bytes memory ret;
+        (ok, ret) = target.staticcall(payload);
+        if (!ok || ret.length < 32) return (false, 0);
+        word = abi.decode(ret, (uint256));
     }
 
     // ------------------------------------------------------------------
@@ -247,10 +260,15 @@ contract AssayResolver {
         return ok ? v : "";
     }
 
-    /// @dev `assay.review.<id>` keys, from the review resolver only.
+    /// @dev `assay.review.<id>` keys, from the review resolver only, and only if the name has a record of its own
+    ///      there: the default record (written on the root name) would otherwise apply to every hook (IR-02).
     function _forwardReview(bytes calldata name, bytes calldata data) internal view returns (string memory) {
         if (reviewResolver == address(0)) return "";
-        (bool ok, string memory v) = _forwardResolve(reviewResolver, name, data);
+        (bool ok, bytes memory ret) =
+            _staticcall(reviewResolver, abi.encodeCall(IReviewRecordIds.getRecordId, (bytes32(data[4:36]))));
+        if (!ok || ret.length != 32 || abi.decode(ret, (uint256)) == 0) return "";
+        string memory v;
+        (ok, v) = _forwardResolve(reviewResolver, name, data);
         return ok ? v : "";
     }
 
