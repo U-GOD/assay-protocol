@@ -45,8 +45,18 @@ Add `?fixture=` to an application address to choose a scenario. It applies until
 | `error` | Every read fails, to show the error state |
 | `slow` | Every read takes three seconds, to show the loading state |
 | `no-review-resolver` | A network without a review resolver |
+| `recording-fails` | On the swap screen, a predicted violation that is measured but not recorded |
+| `call-only` | On the swap screen, a simulation without a baseline (as on a node without `eth_simulateV1`) |
 
-The fixture adapter reads no tokens, simulates nothing and builds no transactions.
+### Swap screen in fixture mode
+
+The fixture network uses chain id 31337, so the swap screen accepts a browser wallet connected to a local Anvil at `http://127.0.0.1:8545`. Start `anvil` first; DevStack is not needed.
+
+- Simulation returns prepared results for a few amounts only, listed under the amount field. Any other amount reports a failed simulation instead of an invented result.
+- Approvals and swaps are sent to local Anvil as zero-value transactions with no data, addressed to the synthetic fixture addresses. They call no contract. The outcome shown after inclusion is the prepared result, labeled as such, not one decoded from protocol events.
+- Every fixture account starts with 100 FXA, 100 FXB and 100,000 FXU. Allowances are remembered until the page is reloaded.
+
+Fixture mode never connects to any other chain, and a production build without `NEXT_PUBLIC_ASSAY_DATA=fixture` contains no path to the fixture adapter.
 
 ## Checks
 
