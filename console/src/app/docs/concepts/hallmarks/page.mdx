@@ -1,0 +1,33 @@
+export const metadata = { title: "Hallmarks" };
+
+# Hallmarks
+
+A hallmark is the operator's declaration of the most the hook may cost a trader.
+
+## Fields
+
+| Field | Meaning | Limit |
+| --- | --- | --- |
+| `maxLpFeePips` | Highest LP fee the pool may charge, in pips (1,000,000 is 100%; 3000 is 0.3%) | at most 1,000,000 |
+| `maxExtraBps0to1` | Largest extra cost for swaps from token 0 to token 1, in basis points | at most 10,000 |
+| `maxExtraBps1to0` | The same for swaps from token 1 to token 0 | at most 10,000 |
+| `version` | Set by the registry: 1 at registration, then increased with each change | |
+
+<Source kind="example" />
+
+<HallmarkMark hallmark={{ version: 1, maxLpFeePips: 3000, maxExtraBps0to1: 30, maxExtraBps1to0: 30 }} />
+
+## How it is used
+
+The baseline is computed at `maxLpFeePips`, and the envelope allows `maxExtraBps` for the swap's direction on top of it. See [The cost envelope](/docs/concepts/envelope).
+
+## Changing a hallmark
+
+- **Tightening** (every field at most as loose as now) applies immediately and cancels any queued loosening.
+- **Loosening** (any field looser) is queued and applies two days later without a further transaction. A new proposal replaces a queued one.
+
+Details and calls: [Choose and change a hallmark](/docs/operators/hallmark).
+
+## What a hallmark is not
+
+A declaration, not proof. Only guarded execution produces evidence, and only for swaps through `AssayRouter`.
