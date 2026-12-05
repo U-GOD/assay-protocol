@@ -1,0 +1,43 @@
+export const metadata = { title: "Bond and activate" };
+
+# Bond and activate
+
+## Purpose
+
+Post the bond and make the hook guardable.
+
+## Prerequisites
+
+A Registered hook, and at least the minimum bond (0.05 ETH on test networks) in the operator account.
+
+## Steps
+
+<Source kind="example" />
+
+```
+cast send $VAULT "bond(address)" $HOOK --value 0.05ether --rpc-url $RPC_URL --account $OPERATOR_ACCOUNT
+cast send $REGISTRY "activate(address)" $HOOK --rpc-url $RPC_URL --account $OPERATOR_ACCOUNT
+```
+
+## Expected output
+
+`Bonded(hook, operator, amount, total)` and `HookActivated(hook)`. `isBonded(hook)` returns true; `statusOf(hook)` returns 2 (Active); the ENS record `assay.guardable` reads `true`.
+
+## Unbonding
+
+1. `beginUnbond(hook)`: the bond keeps counting, and can still be frozen, for three days.
+2. `cancelUnbond(hook)` at any time before withdrawal.
+3. `withdraw(hook)` after three days. The hook stops being guardable when the bond becomes withdrawable.
+
+## Common errors
+
+| Error | Cause |
+| --- | --- |
+| `BelowMinBond(total, minBond)` | Total below the minimum |
+| `NotBonded` (on `activate`) | No counting bond |
+| `BondFrozen` | A violation froze the bond |
+| `UnbondTooEarly(availableAt)` | Withdrawal before the delay ends |
+
+## Security considerations
+
+The bond is at risk for its whole life, including the unbonding delay. It is not returned after a violation: 20% goes to the reporter and 80% is burned.
