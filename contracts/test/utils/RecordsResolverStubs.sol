@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+/// @title Records resolvers an operator could point its hook at (test utility)
+/// @notice Well-behaved and hostile targets for `AssayResolver` forwarding (M3.1). Every stub answers every key with
+///         its own value, including `assay.*` keys, so a test can tell whether a protected key was ever forwarded.
+
+/// @notice ENSIP-10 resolver: answers `text` with "op:<key>" through `resolve`.
+contract ExtendedRecordsResolver {
+    function resolve(bytes calldata, bytes calldata data) external pure returns (bytes memory) {
+        (, string memory key) = abi.decode(data[4:], (bytes32, string));
+        return abi.encode(string.concat("op:", key));
+    }
+}
+
+/// @notice Plain resolver without `resolve`: answers `text(node, key)` directly with "plain:<key>".
+contract PlainTextResolver {
+    function text(bytes32, string calldata key) external pure returns (string memory) {
+        return string.concat("plain:", key);
+    }
+}
+
+/// @notice Reverts on everything.
+contract RevertingRecordsResolver {
+    fallback() external {
+        revert("no");
+    }
+}
+
+/// @notice Burns all forwarded gas.
+contract GasBurnerRecordsResolver {
+    fallback() external {
+        while (true) {}
+    }
+}
+
+/// @notice Returns a payload far larger than the forwarding bound.
+contract HugeReturnRecordsResolver {
+    fallback() external {
+        assembly {
+            return(0, 100000)
+        }
+    }
+}
+
+/// @notice Returns data that is not a valid ABI encoding of one `bytes` value: a huge length word.
+contract MalformedRecordsResolver {
+    fallback() external {
+        assembly {
+            mstore(0, 0x20)
+            mstore(0x20, not(0))
+            return(0, 0x40)
+        }
+    }
+}
+
+/// @notice `resolve` returns a well-formed `bytes` whose content is not an ABI-encoded string; no `text` either.
+contract WrongShapeRecordsResolver {
+    function resolve(bytes calldata, bytes calldata) external pure returns (bytes memory) {
+        return hex"deadbeef";
+    }
+}
+
+/// @notice Tries to write state while being forwarded to (only reachable through a static call).
+contract StateWritingRecordsResolver {
+    uint256 public writes;
+
+    function resolve(bytes calldata, bytes calldata) external returns (bytes memory) {
+        writes++;
+        return abi.encode("wrote");
+    }
+}
+
+/// @notice Stand-in for the ENSv2 `.eth` registry, for unit tests of the canonical check only. The fork suite
+///         (test/fork/AssayEns.fork.t.sol) uses the live registry.
+contract EthRegistryStub {
+    mapping(bytes32 => address) public subregistry;
+    mapping(bytes32 => address) public resolverOf;
+
+    function set(string calldata label, address sub, address res) external {
+        subregistry[keccak256(bytes(label))] = sub;
+        resolverOf[keccak256(bytes(label))] = res;
+    }
+
+    function getSubregistry(string calldata label) external view returns (address) {
+        return subregistry[keccak256(bytes(label))];
+    }
+
+    function getResolver(string calldata label) external view returns (address) {
+        return resolverOf[keccak256(bytes(label))];
+    }
+}
+
+/// @notice Returns exactly the bytes it was given, for every call (fuzzing the forwarding decoder).
+contract ProgrammableRecordsResolver {
+    bytes internal payload;
+
+    function set(bytes calldata p) external {
+        payload = p;
+    }
+
+    fallback() external {
+        bytes memory p = payload;
+        assembly {
+            return(add(p, 0x20), mload(p))
+        }
+    }
+}
+
+/// @notice Answers `resolve` with a well-formed string of `size` zero bytes, built in memory (no storage reads, so
+///         the forwarding gas cap is not what limits it).
+contract SizedRecordsResolver {
+    uint256 public immutable size;
+
+    constructor(uint256 size_) {
+        size = size_;
+    }
+
+    function resolve(bytes calldata, bytes calldata) external view returns (bytes memory) {
+        return abi.encode(string(new bytes(size)));
+    }
+}
