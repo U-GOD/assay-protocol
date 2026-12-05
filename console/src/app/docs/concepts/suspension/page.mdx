@@ -1,0 +1,28 @@
+export const metadata = { title: "Suspension and revocation" };
+
+# Suspension and revocation
+
+The states a hook moves through after registration.
+
+## Statuses
+
+| Status | Meaning | Guardable |
+| --- | --- | --- |
+| Registered | Registered, not yet active, or reinstated after a suspension | No |
+| Active | Bonded and activated | Yes, while the bond counts and the code matches |
+| Suspended | A violation was recorded | No |
+| Revoked | Retired by the operator, or three strikes | No, permanently |
+
+## Suspension
+
+A recorded violation suspends the hook at once. After two days, the operator can `reinstate` it: it returns to Registered and needs a counting bond (a new one, since the old one was frozen) before `activate`.
+
+## Revocation
+
+- The third strike revokes the hook permanently.
+- The operator can `retire` a Registered or Active hook, which also revokes it.
+- Revoked is terminal. The label stays bound to the hook and can never name another one. `assay.revocation` tells `retired` from `violations`.
+
+## What clients see
+
+Suspended and revoked hooks still resolve, with `assay.status` set accordingly and no hallmark published. Assay-aware clients refuse them. Nothing stops the hook from being used through other routers.
