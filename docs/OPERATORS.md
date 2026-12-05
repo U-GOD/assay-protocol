@@ -73,5 +73,6 @@ Any trader whose guarded swap meets the violation conditions is a reporter. A re
 
 - Registration binds one label to one hook forever: `<label>.<parent>.eth` always resolves to that hook, in every status, and the label is never reused after revocation or retirement.
 - Every `assay.` record is computed from the registry and the vault when read. Nobody, including you, can set or override one.
-- You may set a records resolver (`setRecordsResolver`) for your own records, such as agent records. Only keys that do not start with `assay.` are forwarded to it. Each lookup gets 100,000 gas and at most 4,096 bytes of return data, and must return a valid string; otherwise the record reads as empty.
+- You may set a records resolver (`setRecordsResolver`) for your own records, such as agent records. Only keys that do not start with `assay.` are forwarded to it. Each lookup gets 300,000 gas and at most 4,096 bytes of return data, and must return a valid string; otherwise the record reads as empty.
+- Reviews (`assay.review.<id>`) come from the shared review resolver, and only from a record written on your hook's own name. A review is attached to the name, not to your hook's code: reviewers should name the hook address or code hash in the value, and clients should compare it with `assay.hook` and `assay.codehash`.
 - Clients are told to check the name with `AssayResolver.canonicalHook` and to act on `assay.guardable`. Keep your bond counting and your hook Active if you want guarded swaps.
