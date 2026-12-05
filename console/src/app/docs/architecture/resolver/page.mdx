@@ -1,0 +1,37 @@
+export const metadata = { title: "AssayResolver" };
+
+# AssayResolver
+
+Publishes each hook's state through ENS. No owner, no setter, no storage besides immutables.
+
+## Records for a bound hook name
+
+| Selector | Key | Value |
+| --- | --- | --- |
+| `addr(bytes32)` | | hook address, in every status |
+| `addr(bytes32,uint256)` | coin type 60 | hook address bytes |
+| `text` | `assay.status` | `registered`, `active`, `suspended`, `revoked` |
+| `text` | `assay.hallmark` | `v<version>;maxLpFeePips=<n>;maxExtraBps0to1=<n>;maxExtraBps1to0=<n>` if Active, else empty |
+| `text` | `assay.pending` | the same plus `;eta=<unix>` if Active with a queued loosening |
+| `text` | `assay.hook`, `assay.operator` | lowercase hex address |
+| `text` | `assay.codehash` | hex code hash |
+| `text` | `assay.strikes` | decimal |
+| `text` | `assay.bond` | wei while the bond counts, else `0` |
+| `text` | `assay.guardable` | `true` if the router would accept the hook now |
+| `text` | `assay.revocation` | `retired` or `violations` if revoked |
+| `text` | `assay.review.<id>` | forwarded to the review resolver |
+| `data` (ENSIP-24) | `assay.hallmark` | `abi.encode(Hallmark)` if Active |
+
+Other `assay.` keys are empty. Other keys are forwarded to the operator's records resolver, if set.
+
+## Forwarding limits
+
+Each forwarded lookup is a `staticcall` with 300,000 gas and at most 4,096 bytes of return data, and must decode as one string. Any failure reads as empty. Keys starting with `assay.`, in any casing, are never forwarded to the operator.
+
+## canonicalHook
+
+`canonicalHook(name)` returns the hook and status only if the name is exactly a bound hook name and the ENS routing to Assay is intact. Otherwise it returns zero and `None`.
+
+## Errors
+
+`NodeMismatch` (node is not the name's namehash), `InvalidName`, `UnsupportedSelector` for other record types.
