@@ -1,0 +1,9 @@
+.bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); min-height: var(--header-h); padding: var(--s-2) var(--s-6); background: var(--surface); border-bottom: 1px solid var(--rule); }
+.nav { flex: 1; min-width: 0; }
+.nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--s-1); }
+.nav a { display: inline-block; padding: var(--s-2) var(--s-3); border-radius: var(--radius); color: var(--ink-2); text-decoration: none; font-size: 15px; }
+.nav a:hover { color: var(--ink); background: var(--sunken); }
+.nav a[aria-current="page"] { color: var(--ink); background: var(--sunken); font-weight: 500; }
+.meta { display: flex; align-items: center; gap: var(--s-4); font-size: var(--text-small); }
+.network { color: var(--neutral); }
+@media (max-width: 639px) { .bar { padding: var(--s-2) var(--s-4); gap: var(--s-2) var(--s-4); } .meta { width: 100%; justify-content: space-between; } }
