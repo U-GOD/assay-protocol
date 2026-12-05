@@ -1,0 +1,34 @@
+export const metadata = { title: "Errors" };
+
+# Errors
+
+## AssayRouter
+
+| Error | Meaning |
+| --- | --- |
+| `DeadlineExpired()` | Past the deadline |
+| `ZeroAmount()` | `amountSpecified` is zero |
+| `UnsupportedCurrency()` | Native ETH pool |
+| `InvalidRecipient()` | Zero recipient |
+| `HookNotGuardable(GuardFailure)` | `NotActive`, `CodeHashMismatch` or `NotBonded` |
+| `NonConforming(NonConformity)` | `BaselinePartialFill`, `SwapFailed`, `ActualPartialFill`, `UnexpectedFailure` or `PoolFeeAboveHallmark` |
+| `LimitNotMet(amount, limit)` | The trader's own limit |
+| `InvalidCaps()` | Constructor caps of zero |
+
+Internal to the measured frame, never returned by `swap`: `AssayViolation`, `MeasuredSwapFailed`, `MeasuredPartialFill`, `NotPoolManager`, `NotSelf`.
+
+## CurveMeter
+
+`AmountSpecifiedZero`, `InvalidLpFee(lpFee)`, `PoolNotInitialized`, `PriceLimitAlreadyExceeded(current, limit)`, `PriceLimitOutOfBounds(limit)`, `InvalidFeeForExactOut`, `StepLimitExceeded(maxSteps)`, `CrossingLimitExceeded(maxCrossings)`.
+
+## AssayRegistry
+
+`AlreadyInitialized`, `NotDeployer`, `NotInitialized`, `InvalidAddress`, `InvalidLabel`, `LabelTaken`, `HookAlreadyRegistered`, `NotNamer`, `NotOperator`, `NotRouter`, `InvalidHallmark`, `InvalidStatus(status)`, `NotBonded`, `ReinstateTooEarly(allowedAt)`, `NotParentRegistry`, `UnsupportedHookPermissions(rejectedFlags)`.
+
+## BondVault
+
+`InvalidAddress`, `InvalidMinBond`, `NotOperator`, `NotRegistry`, `ZeroAmount`, `BelowMinBond(total, minBond)`, `BondFrozen`, `NotFrozen`, `AlreadyUnbonding`, `NotUnbonding`, `UnbondTooEarly(availableAt)`, `SettleTooEarly(availableAt)`, `NothingToWithdraw`, `NothingToClaim`, `TransferFailed`, `Reentrancy`.
+
+## AssayResolver
+
+`NodeMismatch`, `InvalidName`, `InvalidData`, `UnsupportedSelector(selector)`.
