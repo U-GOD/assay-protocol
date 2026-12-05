@@ -4,6 +4,8 @@ export const metadata = { title: "Introduction" };
 
 Assay measures what a Uniswap v4 hook actually does to a trade and compares it with what the hook's operator declared.
 
+<Source kind="none" />
+
 ## What Assay does
 
 A hook operator registers the hook under an ENS name and publishes a **hallmark**: the maximum LP fee and the maximum extra cost, in basis points per swap direction, that the hook may impose on a trader.
@@ -28,19 +30,21 @@ Before each guarded swap, `AssayRouter` computes a **baseline** with `CurveMeter
 
 ## Supported scope
 
-<table>
-  <thead>
-    <tr><th scope="col">Supported</th><th scope="col">Not supported in this version</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>Single-hop swaps through <code>AssayRouter</code></td><td>Multi-hop routes and every other router</td></tr>
-    <tr><td>Pools of two standard ERC-20 tokens</td><td>Native ETH pairs; fee-on-transfer and rebasing tokens</td></tr>
-    <tr><td>Exact input and exact output</td><td>Partial fills</td></tr>
-    <tr><td>Hooks without the three rejected permissions</td><td>Custom-curve hooks (<code>beforeSwapReturnDelta</code>) and liquidity return-delta hooks (<code>afterAddLiquidityReturnDelta</code>, <code>afterRemoveLiquidityReturnDelta</code>)</td></tr>
-    <tr><td>Swaps within 256 meter steps and 64 tick crossings</td><td>Swaps beyond those limits</td></tr>
-  </tbody>
-</table>
+| Supported | Not supported in this version |
+| --- | --- |
+| Single-hop swaps through `AssayRouter` | Multi-hop routes and every other router |
+| Pools of two standard ERC-20 tokens | Native ETH pairs; fee-on-transfer and rebasing tokens |
+| Exact input and exact output | Partial fills |
+| Hooks without the three rejected permissions | Custom-curve hooks (`beforeSwapReturnDelta`) and liquidity return-delta hooks |
+| Swaps within 256 meter steps and 64 tick crossings | Swaps beyond those limits, which are refused |
+
+## Where to go next
+
+- New to Assay: [Core concepts](/docs/concepts), then [Quickstart](/docs/quickstart).
+- Operating a hook: [Prepare your hook](/docs/operators/prepare).
+- Building on Assay: [Local stack (DevStack)](/docs/developers/devstack) and [Contract interfaces](/docs/developers/interfaces).
+- Assessing the guarantee: [Threat model](/docs/security/threat-model) and [Known limitations](/docs/security/limitations).
 
 ## Current status
 
-The contracts are implemented and tested, and have been reviewed internally. No external audit has been performed. Nothing is deployed on a public network yet. The SDK and the rest of this documentation are in progress.
+The contracts are implemented and tested, and have been reviewed internally. No external audit has been performed. Nothing is deployed on a public network yet; see [Networks and status](/docs/networks). The SDK is in development.
