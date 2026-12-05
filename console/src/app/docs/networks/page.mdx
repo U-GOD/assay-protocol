@@ -1,0 +1,29 @@
+export const metadata = { title: "Networks and status" };
+
+# Networks and status
+
+Where Assay runs today, and what each environment can show.
+
+<Source kind="none" />
+
+## Status by network
+
+| Network | Status | What it shows |
+| --- | --- | --- |
+| Local Anvil, isolated (DevStack) | Available | Real Assay contracts, a fresh PoolManager, mock tokens and two fixture hooks. ENS names use local stand-ins. |
+| Local Anvil, Sepolia fork | Planned | Would add the real ENSv2 contracts. Needs a Sepolia RPC; deferred. |
+| Sepolia | Not deployed | The deployment procedure is prepared and reviewed, but nothing has been broadcast. |
+| Ethereum mainnet | Not planned in this version | |
+
+There are no public addresses. The [Addresses](/docs/reference/addresses) reference will list them once a deployment exists.
+
+## What the application shows
+
+The application reads protocol data only through the SDK, which is in development. Until a network and the SDK are configured, it says "Protocol data is not available in this build" and shows nothing else. It never displays invented values as protocol data.
+
+## Labels used in this documentation
+
+- **Local data**: values from a DevStack run on Anvil. Reproducible, but not from any public network.
+- **Example**: illustrative values, not measured.
+- **Planned**: a feature that does not exist yet.
+- **No live data**: there is no public deployment to read from.
