@@ -1,0 +1,14 @@
+export const metadata = { title: "Repository layout" };
+
+# Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `contracts/src` | Router, meter, registry, resolver, vault and interfaces |
+| `contracts/test` | Unit, integration, fork, differential and invariant tests; fixture hooks |
+| `contracts/script` | `Deploy.s.sol` (public deployment, two phases), `SetupReviewResolver.s.sol`, `DevStack.s.sol` (local only) |
+| `console` | The site, application and this documentation (Next.js) |
+| `sdk` | TypeScript SDK (in development) |
+| `docs` | Plan, decisions, status, operator guide, deployment procedure, reviews, frontend documents |
+
+Rules for contributors are in `AGENTS.md` at the repository root: one file per commit, pinned dependencies, no hard-coded addresses in TypeScript.
