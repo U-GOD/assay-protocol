@@ -1,5 +1,5 @@
 .wrap { position: relative; margin: var(--s-5) 0 0; }
-.pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--code-rule); border-radius: var(--radius); padding: var(--s-4) var(--s-5); padding-right: 84px; font: 14px/1.65 var(--font-mono); overflow-x: auto; }
+.pre { margin: 0; background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--code-rule); border-radius: var(--radius); padding: 44px var(--s-5) var(--s-4); /* the copy button sits in its own row, so it never covers a long line */ font: 14px/1.65 var(--font-mono); overflow-x: auto; }
 .pre code { font: inherit; background: none; padding: 0; color: inherit; }
 .copy { position: absolute; top: 10px; right: 10px; font: 500 12px/1 var(--font-body); color: var(--code-ink); background: transparent; border: 1px solid var(--code-muted); border-radius: 3px; padding: 6px 10px; min-height: 26px; cursor: pointer; }
 .copy:hover { border-color: var(--code-ink); }
