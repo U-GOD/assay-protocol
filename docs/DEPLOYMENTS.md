@@ -77,3 +77,5 @@ These appear in the ENS documentation and in `contracts/deployments/sepolia` on 
 ## Assay deployments
 
 None. No Assay contract has been deployed to any live network. Deployment requires the maintainer's approval (see `docs/IMPLEMENTATION_PLAN.md`, milestone M4.4).
+
+The deployment procedure is `contracts/script/Deploy.s.sol` (M4.1; usage in its contract notice and the plan). Its preflight requires the runtime code hashes recorded above for the PoolManager, RootRegistry, ETHRegistry, ETHRegistrar, MockUSDC, UniversalHelper and the PermissionedResolver implementation; a changed hash stops the deployment. A deployment writes `contracts/deployments/sepolia.json` (deployer, first nonce, every address, ENS commitment, parent token id and expiry); after a live deployment its addresses and code hashes are copied here.
