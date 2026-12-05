@@ -147,3 +147,15 @@ test("previous and next links follow the sidebar order", async ({ page }) => {
   await page.goto("/docs/reference/glossary");
   await expect(pager.getByRole("link")).toHaveCount(1);
 });
+
+test("without a data adapter, every application screen says so and shows no data", async ({ page }) => {
+  const fixtureRequests: string[] = [];
+  page.on("request", (r) => r.url().includes("fixtures") && fixtureRequests.push(r.url()));
+  for (const path of ["/app", "/app/hooks", "/app/activity", "/app/reviews", "/app/hooks/0x0001000000000000000000000000000000002044"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Protocol data is not available in this build" })).toBeVisible();
+    await expect(page.getByText("Development fixture data")).toHaveCount(0);
+    await expect(page.locator("main table")).toHaveCount(0);
+  }
+  expect(fixtureRequests).toEqual([]);
+});
