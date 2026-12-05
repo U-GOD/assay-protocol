@@ -71,7 +71,7 @@ contract StateWritingRecordsResolver {
     }
 }
 
-/// @notice Stand-in for the ENSv2 `.eth` registry, for unit tests of the canonical check only. The fork suite
+/// @notice Stand-in for the ENSv2 root or `.eth` registry, for unit tests of the canonical check only. The fork suite
 ///         (test/fork/AssayEns.fork.t.sol) uses the live registry.
 contract EthRegistryStub {
     mapping(bytes32 => address) public subregistry;
@@ -88,6 +88,23 @@ contract EthRegistryStub {
 
     function getResolver(string calldata label) external view returns (address) {
         return resolverOf[keccak256(bytes(label))];
+    }
+
+    /// Token views: the token id is the label id, and its owner is set per label.
+    mapping(uint256 => address) public ownerOf;
+    bool public reverting;
+
+    function setOwner(string calldata label, address owner) external {
+        ownerOf[uint256(keccak256(bytes(label)))] = owner;
+    }
+
+    function setReverting(bool r) external {
+        reverting = r;
+    }
+
+    function getTokenId(uint256 anyId) external view returns (uint256) {
+        require(!reverting, "stub reverts");
+        return anyId;
     }
 }
 
