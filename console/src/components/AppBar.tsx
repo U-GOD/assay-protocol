@@ -7,6 +7,11 @@ import { ThemeToggle } from "./ThemeToggle";
 import { Wordmark } from "./Wordmark";
 import styles from "./AppBar.module.css";
 
+/** Overview matches only itself; other sections also match their sub-pages (a hook detail is under Hooks). */
+function current(path: string, href: string): boolean {
+  return href === "/app" ? path === href : path === href || path.startsWith(`${href}/`);
+}
+
 export function AppBar({ networkLabel }: { networkLabel: string }) {
   const path = usePathname();
   return (
@@ -16,7 +21,7 @@ export function AppBar({ networkLabel }: { networkLabel: string }) {
         <ul>
           {appNav.map((item) => (
             <li key={item.href}>
-              <Link href={item.href} aria-current={path === item.href ? "page" : undefined}>
+              <Link href={item.href} aria-current={current(path, item.href) ? "page" : undefined}>
                 {item.label}
               </Link>
             </li>
