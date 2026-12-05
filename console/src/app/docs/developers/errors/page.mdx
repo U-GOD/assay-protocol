@@ -1,0 +1,18 @@
+export const metadata = { title: "Handling errors" };
+
+# Handling errors
+
+Map each revert to what the user should be told.
+
+| Category | Errors | Tell the user |
+| --- | --- | --- |
+| Refused before the swap | `DeadlineExpired`, `ZeroAmount`, `UnsupportedCurrency`, `InvalidRecipient`, `HookNotGuardable(reason)` | The swap was not attempted |
+| Not measured | `NonConforming(reason)`, `StepLimitExceeded`, `CrossingLimitExceeded`, meter price and fee errors | The swap could not be measured; nothing was recorded |
+| Trader limit | `LimitNotMet(amount, limit)` | Within the hallmark, outside your own limit |
+| Wallet or RPC | rejected signature, insufficient funds, rate limits | Retry or fix the wallet |
+
+Never describe any of these as a violation. A violation is a successful call that returns `ViolationRecorded`.
+
+`AssayViolation`, `MeasuredSwapFailed`, `MeasuredPartialFill`, `NotPoolManager` and `NotSelf` are internal to the measured frame and do not reach callers of `swap`.
+
+Full list: [Errors](/docs/reference/errors).
