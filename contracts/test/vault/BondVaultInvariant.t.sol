@@ -6,6 +6,7 @@ import {AssayRegistry} from "../../src/registry/AssayRegistry.sol";
 import {BondVault} from "../../src/vault/BondVault.sol";
 import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
 import {IBondVault} from "../../src/interfaces/IBondVault.sol";
+import {HookStubDeployer} from "../utils/HookStubDeployer.sol";
 import {OwnableHookStub} from "../utils/NamerStubs.sol";
 
 /// @notice Drives BondVault through random sequences of operator, registry, settlement and claim actions, and keeps
@@ -131,7 +132,7 @@ contract BondVaultHandler is Test {
 
 /// @title BondVault invariants (milestone M2.2; I-9, I-10)
 /// @notice Runs and depth come from foundry.toml (default 256 runs, depth 50; deep profile 1,000 and 100).
-contract BondVaultInvariantTest is Test {
+contract BondVaultInvariantTest is HookStubDeployer {
     uint256 internal constant T0 = 1_800_000_000;
 
     AssayRegistry internal registry;
@@ -144,14 +145,16 @@ contract BondVaultInvariantTest is Test {
         vault = new BondVault(registry, 0.05 ether);
         registry.initialize("assay", makeAddr("resolver"), makeAddr("router"), address(vault));
 
-        // The handler is deployed at a predictable address so the hooks can name it as their owner.
-        address handlerAddr = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 3);
+        // The hook stubs are placed with deployCodeTo at supported permission addresses (D-023). They start owned by
+        // this test and are handed to the handler, which must be their owner (namer) to register them.
         address[] memory hooks = new address[](3);
         for (uint256 i; i < 3; i++) {
-            hooks[i] = address(new OwnableHookStub(handlerAddr));
+            hooks[i] = _ownableStub(address(this), i);
         }
         handler = new BondVaultHandler(vault, address(registry), hooks);
-        assertEq(address(handler), handlerAddr);
+        for (uint256 i; i < 3; i++) {
+            OwnableHookStub(hooks[i]).transferOwnership(address(handler));
+        }
         for (uint256 i; i < 3; i++) {
             vm.prank(address(handler));
             registry.register(
