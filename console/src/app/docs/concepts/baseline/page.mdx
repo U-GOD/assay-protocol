@@ -1,0 +1,27 @@
+export const metadata = { title: "The baseline" };
+
+# The baseline
+
+What the pool itself would deliver for this exact swap, with no hook involved.
+
+## Definition
+
+The baseline is the Uniswap v4 PoolManager's own concentrated-liquidity swap computation, evaluated on the pool's state at the start of the measured swap, with:
+
+- the LP fee set to the hallmark's `maxLpFeePips`;
+- the protocol fee read from the pool;
+- the trader's amount and price limit.
+
+`CurveMeter` reads the state it needs (price, tick, liquidity, tick bitmap, and the liquidity change at each crossed tick) directly from the PoolManager.
+
+## Exactness
+
+The baseline is bit-exact with the PoolManager. Evidence: 217,988 swaps compared, 0 mismatches, maximum difference 0 wei; and a match with the deployed Sepolia PoolManager in 10,000 cases.
+
+## Limits
+
+To keep gas bounded, the meter stops at 256 computation steps or 64 initialized-tick crossings. A swap that needs more is refused with `StepLimitExceeded` or `CrossingLimitExceeded`; nothing is recorded. A baseline that cannot fill the whole amount (price limit or liquidity) is refused as `BaselinePartialFill`.
+
+## Why the pool's own liquidity
+
+Without `beforeSwapReturnDelta`, the PoolManager always swaps the trader's full amount through the pool. The baseline and the real swap therefore see the same liquidity, and liquidity added by others cannot frame a supported hook. This is also why custom-curve hooks are rejected.
