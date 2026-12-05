@@ -1,0 +1,23 @@
+export const metadata = { title: "Trust model" };
+
+# Trust model
+
+Who and what Assay trusts.
+
+## Trusted
+
+- The Uniswap v4 PoolManager behaves as its source at the pinned version.
+- The ENSv2 contracts behave as observed during development (names only; funds never depend on ENS).
+- The deployer, only during deployment and the one-time wiring.
+
+## Untrusted
+
+Hooks, tokens, traders, operators and reporters.
+
+## Assumed
+
+`CurveMeter` is correct within the supported scope and limits. Differential evidence supports it, but a meter defect would cause false violations. This is the main residual risk.
+
+## No administrator
+
+After wiring, no address can change any contract, parameter or connection between contracts. There is no pause, no upgrade and no fee switch.
