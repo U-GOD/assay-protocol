@@ -22,8 +22,31 @@ The application reads protocol data only through the SDK boundary. `NEXT_PUBLIC_
 | Value | Behavior |
 | --- | --- |
 | unset | No protocol data. The application says so and makes no requests. |
-| `fixture` | Development fixtures, every screen labeled "Development fixture data. Not protocol state." (planned) |
+| `fixture` | Development fixtures, with the persistent banner "Development fixture data. Not protocol state." |
 | `sdk` | The SDK adapter against a configured network (planned, after the SDK) |
+
+## Fixture scenarios
+
+<Source kind="example" />
+
+Fixtures exist for interface work before the SDK is released. They are static, internally consistent values (bounds follow the D-003 formula), they are never read from a chain, and every screen that shows them carries the fixture banner. Addresses in fixtures are synthetic, with zeros in the middle, so they cannot be mistaken for a deployment.
+
+```
+NEXT_PUBLIC_ASSAY_DATA=fixture pnpm --filter console dev
+```
+
+Add `?fixture=` to an application address to choose a scenario. It applies until the page is reloaded.
+
+| Scenario | Shows |
+| --- | --- |
+| `default` | Eight hooks covering every status: active, active with a queued loosening, active while unbonding, registered without a bond, suspended with a frozen bond, active with changed code, retired, and revoked after three strikes. No ENS on the network |
+| `ens` | The same hooks with names and canonical checks |
+| `empty` | A deployment with no hooks and no events |
+| `error` | Every read fails, to show the error state |
+| `slow` | Every read takes three seconds, to show the loading state |
+| `no-review-resolver` | A network without a review resolver |
+
+The fixture adapter reads no tokens, simulates nothing and builds no transactions.
 
 ## Checks
 
