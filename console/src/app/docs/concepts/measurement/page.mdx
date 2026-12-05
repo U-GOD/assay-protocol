@@ -1,0 +1,23 @@
+export const metadata = { title: "Measurement" };
+
+# Measurement
+
+What happens inside one guarded swap.
+
+## Sequence
+
+1. **Checks**: deadline, non-zero amount, ERC-20 currencies, valid recipient.
+2. **Guard**: the registry's `guardView` confirms the hook is Active, its code hash matches and its bond counts. Otherwise `HookNotGuardable`.
+3. **Pool fee**: a static LP fee above `maxLpFeePips` is refused as `PoolFeeAboveHallmark`.
+4. **Baseline**: `CurveMeter` computes the hook-free result within its limits.
+5. **Measured frame**: the router runs the real swap through the PoolManager and the hook, and reduces everything that comes back to "succeeded with this result" or "failed".
+6. **Compare**: the result is checked against the envelope.
+7. **Settle or undo**: within the bound and the trader's limit, the swap settles. Past the bound after a clean measurement, the frame is undone and the violation recorded.
+
+## What makes a measurement clean
+
+All of these hold: single hop; hook Active with matching code; pool fee dynamic, or static and within the hallmark; baseline fully filled within limits; the real swap returned normally and filled the specified amount exactly.
+
+## The frame boundary
+
+Only the router's own code can produce a violation result. Revert data from the hook or the PoolManager is never interpreted as evidence. A hook that reverts, runs out of gas or returns malformed data produces a failure, not a violation.
