@@ -1,0 +1,32 @@
+{
+  "name": "@assay/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript SDK for the Assay protocol: deployment checks, reads, guarded swap simulation, transaction building and outcome decoding. Implements docs/frontend/SDK_BOUNDARY.md.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "viem": "2.58.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  }
+}
