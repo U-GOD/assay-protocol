@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Test} from "forge-std/Test.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {IHooks} from "v4-core/src/interfaces/IHooks.sol";
 import {Hooks} from "v4-core/src/libraries/Hooks.sol";
@@ -15,14 +14,19 @@ import {IAssayRouter} from "../../src/interfaces/IAssayRouter.sol";
 import {IBondVault} from "../../src/interfaces/IBondVault.sol";
 import {RouterTestBase} from "../router/RouterTestBase.sol";
 import {FeeOnlyHook} from "../utils/FeeOnlyHook.sol";
-import {OwnableHookStub} from "../utils/NamerStubs.sol";
+import {HookStubDeployer} from "../utils/HookStubDeployer.sol";
+import {ScopeFreeRegistryStub} from "../utils/ScopeFreeRegistryStub.sol";
+import {AssayRouter} from "../../src/router/AssayRouter.sol";
+import {Currency} from "v4-core/src/types/Currency.sol";
+import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 import {BaitHook} from "../fixtures/hooks/BaitHook.sol";
 import {CustomCurveHook} from "../fixtures/hooks/CustomCurveHook.sol";
 import {RebateHook} from "../fixtures/hooks/RebateHook.sol";
 
 /// @title Adversarial review of the M2.6 remediation (router side)
-/// @notice docs/reviews/M2.6-remediation-review.md. Reviewed commit `ce59c3c`. Tests named `test_N..` reproduce new
-///         findings and pass while the weakness exists; the others challenge the fixes and must keep passing.
+/// @notice docs/reviews/M2.6-remediation-review.md. Reviewed commit `ce59c3c`. N-01 is resolved by D-023 (registry
+///         scope); its `test_N01_*` tests require the fixed behavior and keep the mechanism as evidence. N-02 is
+///         documented, not fixable on chain: its test demonstrates the limitation. The others challenge the fixes.
 contract M26RemediationRouterReview is RouterTestBase {
     uint160 internal constant AFTER_DELTA = Hooks.AFTER_SWAP_FLAG | Hooks.AFTER_SWAP_RETURNS_DELTA_FLAG;
     uint24 internal constant DYNAMIC = LPFeeLibrary.DYNAMIC_FEE_FLAG;
@@ -39,14 +43,63 @@ contract M26RemediationRouterReview is RouterTestBase {
     // N-01: third-party liquidity moves the baseline of a hook that prices from its own reserves
     // ------------------------------------------------------------------
 
-    /// A custom-curve hook quotes 0.994 out per unit in, from its own reserves, in its operator's own 1:1 pool
-    /// (0.3% fee, about 2e21 liquidity near the price). For a 1e19 exact-input swap the hook-free baseline is about
-    /// 0.992 per unit, so the hook beats it and the swap executes. A third party then adds deep liquidity in a narrow
-    /// range at the same price: the baseline rises to about 0.997 per unit (bound about 0.996), the hook's quote is
-    /// unchanged, and the same swap records a violation. The liquidity is removed afterwards. Pool creation was not
-    /// needed, so restricting pools in beforeInitialize does not prevent this.
-    function test_N01_thirdPartyLiquidityFramesCustomCurveHookInItsOwnPool() public {
-        CustomCurveHook h = CustomCurveHook(
+    /// N-01 resolved (D-023): the custom-curve hook from the original reproduction cannot be registered, so the same
+    /// attack sequence (deep third-party liquidity, then a report) reaches no slashable state: the router refuses the
+    /// hook before measuring anything, and nothing is recorded.
+    function test_N01_customCurveHookCannotEnterGuardedLifecycle() public {
+        (CustomCurveHook h, PoolKey memory k) = _n01Hook();
+        vm.prank(address(h));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAssayRegistry.UnsupportedHookPermissions.selector, Hooks.BEFORE_SWAP_RETURNS_DELTA_FLAG
+            )
+        );
+        registry.register("curve", address(h), _hallmark(3000, 10), address(0));
+        assertEq(uint8(registry.statusOf(address(h))), uint8(IAssayRegistry.Status.None));
+
+        modifyLiquidityRouter.modifyLiquidity(k, ModifyLiquidityParams(-60, 60, 1e25, bytes32("attacker")), "");
+        IAssayRouter.GuardedSwap memory p = _params(k, true, -1e19);
+        p.reporter = attacker;
+        vm.prank(attacker);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAssayRouter.HookNotGuardable.selector, IAssayRouter.GuardFailure.NotActive)
+        );
+        router.swap(p);
+        assertEq(vault.violationCalls(), 0);
+    }
+
+    /// The mechanism N-01 exploited, kept as evidence behind `ScopeFreeRegistryStub` (which admits any hook): a
+    /// custom-curve hook quoting 0.994 per unit executes against its operator's own 1:1 pool, and the same quote
+    /// becomes a violation once a third party adds deep liquidity at the same price. This is why the registry must
+    /// refuse beforeSwapReturnDelta hooks; nothing in the router can tell the two cases apart.
+    function test_N01_mechanism_onlyWithScopeFreeRegistry() public {
+        (CustomCurveHook h, PoolKey memory k) = _n01Hook();
+        ScopeFreeRegistryStub stub = new ScopeFreeRegistryStub();
+        stub.activate(address(h), _hallmark(3000, 10));
+        AssayRouter r = new AssayRouter(manager, IAssayRegistry(address(stub)), TEST_MAX_STEPS, TEST_MAX_CROSSINGS);
+        vm.startPrank(trader);
+        MockERC20(Currency.unwrap(currency0)).approve(address(r), type(uint256).max);
+        MockERC20(Currency.unwrap(currency1)).approve(address(r), type(uint256).max);
+        vm.stopPrank();
+
+        uint256 snap = vm.snapshotState();
+        vm.prank(trader);
+        (IAssayRouter.Outcome o,, uint256 out,) = r.swap(_params(k, true, -1e19));
+        assertEq(uint8(o), uint8(IAssayRouter.Outcome.Executed), "executes against the thin baseline");
+        assertEq(out, 1e19 * 994 / 1000);
+        vm.revertToState(snap);
+
+        modifyLiquidityRouter.modifyLiquidity(k, ModifyLiquidityParams(-60, 60, 1e25, bytes32("attacker")), "");
+        IAssayRouter.GuardedSwap memory p = _params(k, true, -1e19);
+        p.reporter = attacker;
+        vm.prank(attacker);
+        (o,,,) = r.swap(p);
+        assertEq(uint8(o), uint8(IAssayRouter.Outcome.ViolationRecorded), "framed by liquidity alone");
+        assertEq(stub.lastReporter(), attacker);
+    }
+
+    function _n01Hook() internal returns (CustomCurveHook h, PoolKey memory k) {
+        h = CustomCurveHook(
             _deployHook(
                 "CustomCurveHook.sol:CustomCurveHook",
                 abi.encode(manager),
@@ -56,31 +109,7 @@ contract M26RemediationRouterReview is RouterTestBase {
         );
         _fund(address(h), 1e30);
         h.setRate(994, 1000);
-        PoolKey memory k = _pool(address(h), 3000); // the operator's own pool
-        _activate(address(h), "curve", _hallmark(3000, 10));
-
-        // Before: honest relative to the pool as the operator set it up.
-        uint256 snap = vm.snapshotState();
-        (IAssayRouter.Outcome o,, uint256 out) = _swap(_params(k, true, -1e19));
-        assertEq(uint8(o), uint8(IAssayRouter.Outcome.Executed), "executes against the thin baseline");
-        assertEq(out, 1e19 * 994 / 1000);
-        vm.revertToState(snap);
-
-        // Third party: add deep liquidity in a narrow range at the current price (capital is only needed for the
-        // duration of the transaction), report, remove.
-        ModifyLiquidityParams memory deep = ModifyLiquidityParams(-60, 60, 1e25, bytes32("attacker"));
-        modifyLiquidityRouter.modifyLiquidity(k, deep, "");
-        IAssayRouter.GuardedSwap memory p = _params(k, true, -1e19);
-        p.reporter = attacker;
-        vm.prank(attacker); // needs no tokens: the violation path settles nothing
-        (o,,,) = router.swap(p);
-        deep.liquidityDelta = -1e25;
-        modifyLiquidityRouter.modifyLiquidity(k, deep, "");
-
-        assertEq(uint8(o), uint8(IAssayRouter.Outcome.ViolationRecorded), "framed by liquidity alone");
-        assertEq(vault.lastReporter(), attacker);
-        assertEq(uint8(registry.statusOf(address(h))), uint8(IAssayRegistry.Status.Suspended));
-        assertEq(h.rateNum(), 994, "the hook's behavior never changed");
+        k = _pool(address(h), 3000);
     }
 
     /// Control: the same liquidity change cannot frame a hook whose cost follows the pool (fee taken from output).
@@ -255,7 +284,7 @@ contract M26RemediationRouterReview is RouterTestBase {
 }
 
 /// @title Adversarial review of the M2.6 remediation (vault side, real registry and vault)
-contract M26RemediationVaultReview is Test {
+contract M26RemediationVaultReview is HookStubDeployer {
     uint256 internal constant T0 = 1_800_000_000;
     uint256 internal constant MIN_BOND = 0.05 ether;
 
@@ -271,7 +300,7 @@ contract M26RemediationVaultReview is Test {
         registry = new AssayRegistry(makeAddr("ethRegistry"));
         vault = new BondVault(registry, MIN_BOND);
         registry.initialize("assay", makeAddr("resolver"), router, address(vault));
-        hook = address(new OwnableHookStub(operator));
+        hook = _ownableStub(operator, 0);
         vm.prank(operator);
         registry.register("hook", hook, IAssayRegistry.Hallmark(3000, 0, 0, 0), address(0));
         vm.deal(operator, 100 ether);
