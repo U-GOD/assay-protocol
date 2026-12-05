@@ -1,0 +1,13 @@
+export const metadata = { title: "Failure handling" };
+
+# Failure handling
+
+Assay fails closed.
+
+- Any failure inside a guarded swap reverts the whole swap, or undoes it, so tokens never move on failure.
+- A failure is never recorded against a hook unless it is a clean measurement past the bound.
+- Suspended and revoked hooks still resolve, with their status, so clients refuse them; a missing resolver would fall back to stale data.
+- If recording a violation fails, the swap is still undone and `ViolationRecordingFailed` is emitted.
+- `canonicalHook` returns nothing on any ENS revert or malformed answer.
+
+Full table: [Failure modes](/docs/architecture/failures).
