@@ -128,4 +128,67 @@ Connection settings and deployment parameters come from the environment; signing
 
    `config()` parses the environment only. `preflight()` also checks the chain, every pinned code hash, ENS routing, the label's availability and the duration, and prints the planned addresses and the registration price; it writes nothing. A missing, malformed or placeholder value fails with the variable's name.
 
-5. The deployment phases are in the `Deploy` contract notice (`commit()`, then `deployAndRegister()` 60 s to 1 day later, then `check()`), each with `--account assay-deployer --sender $DEPLOYER`. Without `--broadcast` they are simulations; note that a simulated `commit()` also writes the manifest, so point `DEPLOYMENT_FILE` at `deployments/dry-run/` when simulating. Broadcasting is the live deployment (M4.4) and needs the maintainer's approval.
+5. The deployment phases follow; they are described in the next three sections. Broadcasting is the live deployment (M4.4) and needs the maintainer's approval.
+
+### Simulations: always use a separate manifest (DR-03)
+
+`commit()` and `deployAndRegister()` write the manifest every time they run, including simulations without `--broadcast`. Against the default `deployments/sepolia.json` this can do damage in two ways:
+- A simulated `deployAndRegister()` records `"stage": "registered"` although nothing happened on chain.
+- A simulated `commit()` run after the real commit replaces the real plan. Phase 2 then refuses with `NonceMoved`, which is safe, but the real plan is gone from the file.
+
+So every simulation, of either phase, must set `DEPLOYMENT_FILE` to a path under `deployments/dry-run/` (gitignored):
+
+```
+DEPLOYMENT_FILE=deployments/dry-run/commit-sim.json \
+  forge script script/Deploy.s.sol --tc Deploy --sig "commit()" \
+  --rpc-url $SEPOLIA_RPC_URL --account assay-deployer --sender $DEPLOYER
+```
+
+Only the two live broadcasts below use the default `deployments/sepolia.json`. A phase-2 simulation also needs the commitment to exist on chain, so it can run only after the live phase 1. Phase 2 reads its plan from the manifest file, so to simulate it, first copy `deployments/sepolia.json` to a dry-run path and point `DEPLOYMENT_FILE` at the copy. `preflight()` and `check()` write nothing.
+
+### Live run: `--slow` is required (DR-01)
+
+Replace `assay-deployer` with your keystore account name. Run from `contracts/` with `.env` loaded:
+
+```
+# Phase 1: the ENS commitment (one transaction)
+forge script script/Deploy.s.sol --tc Deploy --sig "commit()" \
+  --rpc-url $SEPOLIA_RPC_URL --account assay-deployer --sender $DEPLOYER --broadcast --slow
+
+# Phase 2: at least 60 s and well within 1 day after phase 1 is mined (11 transactions)
+forge script script/Deploy.s.sol --tc Deploy --sig "deployAndRegister()" \
+  --rpc-url $SEPOLIA_RPC_URL --account assay-deployer --sender $DEPLOYER --broadcast --slow
+
+# Mandatory afterwards: read-only check of the chain
+forge script script/Deploy.s.sol --tc Deploy --sig "check()" --rpc-url $SEPOLIA_RPC_URL
+```
+
+Why `--slow` matters:
+- Phase 2 is 11 transactions with nonces fixed during forge's simulation:
+  1. the five creations (review resolver proxy, registry, vault, resolver, router);
+  2. `initialize`, the MockUSDC mint and approve, and `register`;
+  3. the review resolver role changes.
+
+  `register` names the predicted registry address as the owner and subregistry of the parent name.
+- Without `--slow`, forge 1.9.0 sends the whole sequence as one batch. It does not compare the account's on-chain nonce first, and it reports a reverted transaction only after sending everything. If the registry creation reverts or loses its nonce, the later transactions still execute. `initialize` then calls an address with no code, which succeeds and does nothing, and `register` succeeds too. The parent name ends up registered for the full `PARENT_DURATION` to an address that has no code and never can, so the label is lost for that time.
+- With `--slow`, forge sends one transaction at a time and waits for each receipt. It checks the on-chain nonce before each send and stops at the first reverted transaction, so `register` is never sent after a failed creation.
+
+Nonce discipline: do not use the deployer account for anything else (another wallet, another script, another app) from phase 1 until `check()` passes. Before phase 2, compare forge's "Estimated amount required" with the deployer's balance.
+
+### After phase 2: `check()` and recovery (DR-02)
+
+The post-deployment checks inside `deployAndRegister()` run only in forge's local simulation, before anything is sent. Only `check()` verifies the chain. Run it after every phase-2 broadcast, even one that reports success. A clean deployment ends with `check()` passing.
+
+`check()` does not yet verify that the registry is the only holder of the parent name's routing roles (DR-05). Read `isOnlyAssignee` on the `.eth` registry by hand for the parent token id and the registry address.
+
+If phase 2 stops partway, do not run `deployAndRegister()` again: it refuses with `NonceMoved` because the deployer's nonce has moved. Use the transaction list in `contracts/broadcast/Deploy.s.sol/11155111/deployAndRegister-latest.json` and the explorer to see what landed, then act on the matching case:
+
+| What happened | What to do |
+|---|---|
+| Transactions were not sent or were dropped (RPC failure, interrupted run), and none reverted | Re-run the same phase-2 command with `--resume` added. It re-sends the saved signed sequence with its original nonces. Never use `--resume` after a transaction has reverted. |
+| A creation reverted (review resolver, registry, vault, resolver or router) | `--slow` stopped there. The planned addresses and the commitment can no longer be completed, because the commitment names the predicted registry and resolver addresses. Start again with a fresh phase 1: run `preflight()`, then the live `commit()`, which plans from the current nonce. The contracts already created are abandoned. Keep the old manifest and broadcast files for the record. |
+| All five creations and `initialize` landed, but `register` reverted (price change, expired commitment, out of gas), and the label is still available | Register by hand with the original parameters. Call `ETHRegistrar.register(label, registry, PARENT_SECRET, registry, resolver, PARENT_DURATION, MockUSDC, 0x0)`, using the manifest's `registry` and `resolver` addresses, after minting and approving `getRegisterPrice` in MockUSDC. Any account can send it. If the commitment is older than 1 day, first send `commit` again with the same commitment from the manifest, then wait 60 s. Then finish the review resolver hand-off below, and run `check()`. |
+| `register` landed, but `--slow` stopped before the review resolver role changes | Finish the hand-off from the deployer account on the review resolver proxy. Grant each reviewer, if any, as `ReviewResolverSetup.grantReviewers` does. Then, if `REVIEW_ADMIN` differs from the deployer, call `grantRootRoles(ROLE_SET_TEXT_ADMIN, REVIEW_ADMIN)` (skipped when renouncing) and `revokeRootRoles(ROLE_SET_TEXT_ADMIN, DEPLOYER)`. `ROLE_SET_TEXT_ADMIN` is `1 << 132`. Run `check()`. |
+| A third party registered the label after the creations | Stop. `AssayRegistry.initialize` is one-shot, so the deployed set stays bound to that label and cannot be moved. The only recovery is a full redeployment under a new label, which is a maintainer decision (Q-005). |
+
+`PARENT_SECRET` stays sensitive until `register` is mined. It appears in `config()` output, in `-vvvv` traces and in the phase-2 broadcast files (DR-04), so don't share those before then.
