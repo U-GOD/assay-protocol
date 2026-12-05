@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Test} from "forge-std/Test.sol";
 import {AssayRegistry} from "../../src/registry/AssayRegistry.sol";
 import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
 import {IENSv2Registry} from "../../src/interfaces/IENSv2Registry.sol";
 import {MockBondVault} from "../utils/MockBondVault.sol";
+import {HookStubDeployer} from "../utils/HookStubDeployer.sol";
 import {
     OwnableHookStub,
     ContractNamerHookStub,
@@ -17,7 +17,7 @@ import {
 /// @title AssayRegistry unit and fuzz tests (milestone M2.1)
 /// @notice Covers invariants I-6 (router-only violations), I-7 (operator and namer authorization), I-8 (timelock),
 ///         I-11 (code hash), I-12 (resolver in every status) and I-14 (no rewiring).
-contract AssayRegistryTest is Test {
+contract AssayRegistryTest is HookStubDeployer {
     AssayRegistry internal registry;
     MockBondVault internal vault;
 
@@ -46,7 +46,7 @@ contract AssayRegistryTest is Test {
         vault = new MockBondVault();
         vault.setRegistry(address(registry));
         registry.initialize("assay", resolver, router, address(vault));
-        hook = new OwnableHookStub(operator);
+        hook = OwnableHookStub(_ownableStub(operator, 0));
     }
 
     // ------------------------------------------------------------------
@@ -158,20 +158,25 @@ contract AssayRegistryTest is Test {
     }
 
     function test_register_byContractNamer() public {
-        ContractNamerHookStub h = new ContractNamerHookStub();
+        ContractNamerHookStub h =
+            ContractNamerHookStub(_deployStub("NamerStubs.sol:ContractNamerHookStub", "", SUPPORTED_STUB_FLAGS, 10));
         h.approve(operator);
         _register(address(h), "named");
         assertEq(registry.operatorOf(address(h)), operator);
     }
 
     function test_register_ownerRevertsFallsBackToContractNamer() public {
-        RevertingOwnerHookStub h = new RevertingOwnerHookStub(operator);
+        RevertingOwnerHookStub h = RevertingOwnerHookStub(
+            _deployStub("NamerStubs.sol:RevertingOwnerHookStub", abi.encode(operator), SUPPORTED_STUB_FLAGS, 11)
+        );
         _register(address(h), "fallback");
         assertEq(registry.operatorOf(address(h)), operator);
     }
 
     function test_register_bySelf() public {
-        SelfRegisteringHookStub h = new SelfRegisteringHookStub();
+        SelfRegisteringHookStub h = SelfRegisteringHookStub(
+            _deployStub("NamerStubs.sol:SelfRegisteringHookStub", "", SUPPORTED_STUB_FLAGS, 12)
+        );
         h.registerSelf(registry, "selfie", _h(500, 0, 0));
         assertEq(registry.operatorOf(address(h)), address(h));
     }
@@ -183,14 +188,15 @@ contract AssayRegistryTest is Test {
     }
 
     function test_register_rejectsUnapprovedContractNamer() public {
-        ContractNamerHookStub h = new ContractNamerHookStub();
+        ContractNamerHookStub h =
+            ContractNamerHookStub(_deployStub("NamerStubs.sol:ContractNamerHookStub", "", SUPPORTED_STUB_FLAGS, 10));
         vm.prank(operator);
         vm.expectRevert(IAssayRegistry.NotNamer.selector);
         registry.register("named", address(h), _h(3000, 10, 10), address(0));
     }
 
     function test_register_rejectsPlainContract() public {
-        PlainHookStub h = new PlainHookStub();
+        PlainHookStub h = PlainHookStub(_deployStub("NamerStubs.sol:PlainHookStub", "", SUPPORTED_STUB_FLAGS, 13));
         vm.prank(operator);
         vm.expectRevert(IAssayRegistry.NotNamer.selector);
         registry.register("plain", address(h), _h(3000, 10, 10), address(0));
@@ -200,12 +206,13 @@ contract AssayRegistryTest is Test {
         // Even the account itself cannot register an address without code as a hook.
         vm.prank(operator);
         vm.expectRevert(IAssayRegistry.NotNamer.selector);
-        registry.register("eoa", operator, _h(3000, 10, 10), address(0));
+        // An address with supported permission bits and no code (the permission check passes first, D-023).
+        registry.register("eoa", _stubAddress(SUPPORTED_STUB_FLAGS, 15), _h(3000, 10, 10), address(0));
     }
 
     function test_register_rejectsDuplicateLabel() public {
         _register(address(hook), "bait");
-        OwnableHookStub other = new OwnableHookStub(operator);
+        OwnableHookStub other = OwnableHookStub(_ownableStub(operator, 1));
         vm.prank(operator);
         vm.expectRevert(IAssayRegistry.LabelTaken.selector);
         registry.register("bait", address(other), _h(3000, 10, 10), address(0));
@@ -619,7 +626,7 @@ contract AssayRegistryTest is Test {
         registry.retire(address(hook));
         _assertStatus(address(hook), REVOKED);
 
-        OwnableHookStub h2 = new OwnableHookStub(operator);
+        OwnableHookStub h2 = OwnableHookStub(_ownableStub(operator, 2));
         _registerAndActivate(address(h2), "bait2");
         vm.prank(stranger);
         vm.expectRevert(IAssayRegistry.NotOperator.selector);
@@ -628,7 +635,7 @@ contract AssayRegistryTest is Test {
         registry.retire(address(h2));
         _assertStatus(address(h2), REVOKED);
 
-        OwnableHookStub h3 = new OwnableHookStub(operator);
+        OwnableHookStub h3 = OwnableHookStub(_ownableStub(operator, 3));
         _registerAndActivate(address(h3), "bait3");
         vm.prank(router);
         registry.recordViolation(address(h3), reporter, bytes32("e"));
@@ -649,7 +656,7 @@ contract AssayRegistryTest is Test {
         registry.retire(address(hook));
         vm.expectRevert(IAssayRegistry.HookAlreadyRegistered.selector);
         registry.register("other", address(hook), _h(1, 1, 1), address(0));
-        OwnableHookStub h2 = new OwnableHookStub(operator);
+        OwnableHookStub h2 = OwnableHookStub(_ownableStub(operator, 2));
         vm.expectRevert(IAssayRegistry.LabelTaken.selector);
         registry.register("bait", address(h2), _h(1, 1, 1), address(0));
         vm.stopPrank();
@@ -761,7 +768,7 @@ contract AssayRegistryTest is Test {
         assertTrue(registry.isNamer(address(hook), operator), "ownable");
         assertFalse(registry.isNamer(address(hook), stranger), "ownable stranger");
         assertFalse(registry.isNamer(stranger, operator), "eoa other");
-        PlainHookStub plain = new PlainHookStub();
+        PlainHookStub plain = PlainHookStub(_deployStub("NamerStubs.sol:PlainHookStub", "", SUPPORTED_STUB_FLAGS, 14));
         assertFalse(registry.isNamer(address(plain), operator), "plain");
     }
 }
