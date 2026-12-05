@@ -101,8 +101,9 @@ contract AssayRouter is IAssayRouter, IUnlockCallback {
             return (Outcome.Executed, r.amountIn, r.amountOut, r.inputRefund);
         }
 
-        // M2.6 F-05: the bounty goes to the reporter named in the signed transaction, so a copy of the transaction
-        // sent by someone else still pays the original reporter. Zero means the caller.
+        // M2.6 F-05: the bounty goes to the reporter named in the transaction (zero means the caller), so contract
+        // callers and relayers can name the payee. The field is not authenticated: it binds only a byte-for-byte
+        // replay; anyone can send the same swap naming itself (D-022, review finding N-02).
         address reporter = p.reporter == address(0) ? msg.sender : p.reporter;
 
         ViolationEvidence memory e = ViolationEvidence({
