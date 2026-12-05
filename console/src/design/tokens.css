@@ -1,0 +1,165 @@
+/*
+ * Assay design tokens. The only place colors, type, space, radius, depth and motion are defined.
+ * Specification: docs/frontend/DESIGN_SYSTEM.md (sections 4 to 6). Components use these tokens only.
+ * Light theme: ivory and verdigris. Dark theme: basalt and patina. Contrast values are in the spec.
+ */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f4ee;
+  --surface: #fbfaf7;
+  --sunken: #efece4;
+  --ink: #15181c;
+  --ink-2: #3a4048;
+  --slate: #5c6570;
+  --faint: #8a9099; /* decoration only, never text */
+  --rule: #dcd8cd;
+  --rule-strong: #b9b4a7;
+  --control: #857f71;
+  --accent: #0d6a65;
+  --accent-hover: #0a5551;
+  --accent-ink: #ffffff;
+  --accent-weak: #d9ebe8;
+  --envelope: rgba(13, 106, 101, 0.12);
+  --ok: #2c6a3c;
+  --ok-weak: #e1eedf;
+  --bad: #a13a29;
+  --bad-weak: #f5e1dc;
+  --warn: #8a5a00;
+  --warn-weak: #f4e8cf;
+  --neutral: #5c6570;
+  --code-bg: #1b1e22;
+  --code-ink: #e6e2d8;
+  --code-muted: #9aa1a8;
+  --code-rule: #1b1e22;
+  --shadow-float: 0 8px 24px rgba(21, 24, 28, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #111416;
+    --surface: #171b1e;
+    --sunken: #0c0e10;
+    --ink: #e8e4da;
+    --ink-2: #c4c0b6;
+    --slate: #969ca2;
+    --faint: #6e757c;
+    --rule: #2a3034;
+    --rule-strong: #434b51;
+    --control: #6b737a;
+    --accent: #6fb0a3;
+    --accent-hover: #85c0b4;
+    --accent-ink: #0c1412;
+    --accent-weak: #1d2f2c;
+    --envelope: rgba(111, 176, 163, 0.16);
+    --ok: #7fb98d;
+    --ok-weak: #1b2a1f;
+    --bad: #e07a68;
+    --bad-weak: #33201c;
+    --warn: #d6a54a;
+    --warn-weak: #2c2416;
+    --neutral: #969ca2;
+    --code-bg: #0b0d0f;
+    --code-ink: #e6e2d8;
+    --code-muted: #8b939b;
+    --code-rule: #2a3034;
+    --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111416;
+  --surface: #171b1e;
+  --sunken: #0c0e10;
+  --ink: #e8e4da;
+  --ink-2: #c4c0b6;
+  --slate: #969ca2;
+  --faint: #6e757c;
+  --rule: #2a3034;
+  --rule-strong: #434b51;
+  --control: #6b737a;
+  --accent: #6fb0a3;
+  --accent-hover: #85c0b4;
+  --accent-ink: #0c1412;
+  --accent-weak: #1d2f2c;
+  --envelope: rgba(111, 176, 163, 0.16);
+  --ok: #7fb98d;
+  --ok-weak: #1b2a1f;
+  --bad: #e07a68;
+  --bad-weak: #33201c;
+  --warn: #d6a54a;
+  --warn-weak: #2c2416;
+  --neutral: #969ca2;
+  --code-bg: #0b0d0f;
+  --code-ink: #e6e2d8;
+  --code-muted: #8b939b;
+  --code-rule: #2a3034;
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+:root {
+  /* Type families are set by next/font in src/app/layout.tsx as these variables. */
+  --font-display: var(--font-schibsted), "Helvetica Neue", Arial, sans-serif;
+  --font-body: var(--font-plex-sans), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Type scale (desktop); mobile sizes are applied in global.css below 640 px. */
+  --text-display: 56px;
+  --text-h1: 38px;
+  --text-h1-app: 32px;
+  --text-h2: 24px;
+  --text-h3: 18px;
+  --text-lede: 19px;
+  --text-body: 16px;
+  --text-small: 14px;
+  --text-caption: 13px;
+
+  /* Space, 4 px base */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* Containers and gutters */
+  --container-site: 1240px;
+  --container-app: 1320px;
+  --gutter: 48px;
+
+  /* Shape */
+  --radius-mark: 2px;
+  --radius: 4px;
+
+  /* Motion */
+  --dur-state: 120ms;
+  --dur-panel: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Sticky header height, used for scroll padding so focus is never obscured (WCAG 2.4.11) */
+  --header-h: 64px;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --text-display: 38px;
+    --text-h1: 30px;
+    --text-h1-app: 26px;
+    --text-h2: 21px;
+    --text-lede: 17px;
+    --gutter: 16px;
+    --s-9: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-state: 0ms;
+    --dur-panel: 0ms;
+  }
+}
