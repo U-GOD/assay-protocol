@@ -1,0 +1,34 @@
+export const metadata = { title: "Choose and change a hallmark" };
+
+# Choose and change a hallmark
+
+## Purpose
+
+Declare limits that cover your hook's worst case, and change them safely.
+
+## Choosing values
+
+- `maxLpFeePips`: the highest LP fee any pool using your hook may charge. Pools with a higher static fee are refused, not measured. For dynamic fees, your hook must keep the fee at or below this value.
+- `maxExtraBps0to1`, `maxExtraBps1to0`: the most your hook may take beyond the pool's own result, per direction, in basis points of the baseline.
+
+## Steps
+
+<Source kind="example" />
+
+```
+cast send $REGISTRY "proposeHallmark(address,(uint24,uint16,uint16,uint32))" \
+  $HOOK "(3000,20,20,0)" --rpc-url $RPC_URL --account $OPERATOR_ACCOUNT
+```
+
+## Expected output
+
+- **Tightening** (no field looser than the active hallmark): `HallmarkActivated` with the next version. Applies immediately and cancels any queued loosening.
+- **Loosening** (any field looser): `HallmarkQueued(hook, hallmark, eta)`. It applies at `eta`, two days later, without another transaction. A new proposal replaces a queued one.
+
+## Common errors
+
+`NotOperator`, `InvalidHallmark`, `InvalidStatus` (Revoked hooks cannot change hallmarks).
+
+## Security considerations
+
+The two-day delay lets traders and agents see a loosening coming. Because unbonding takes three days, you cannot loosen and withdraw before the loosening applies.
