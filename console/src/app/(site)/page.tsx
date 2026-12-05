@@ -214,8 +214,8 @@ export default function Home() {
           <div className={site.sectionHead}>
             <h2 id="demonstration">Reproduce the demonstration</h2>
             <p>
-              The figure above comes from this run. Anyone with Foundry can repeat it on a local chain, following{" "}
-              <code className="mono">docs/frontend/DEVSTACK.md</code> in the repository.
+              The figure above comes from this run. Anyone with Foundry can repeat it on a local chain, following the{" "}
+              <Link href="/docs/developers/devstack">local stack guide</Link>.
             </p>
           </div>
           <div className={site.body}>
