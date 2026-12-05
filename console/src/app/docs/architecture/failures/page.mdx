@@ -1,0 +1,25 @@
+export const metadata = { title: "Failure modes" };
+
+# Failure modes
+
+Every way a guarded swap can end, and what it records.
+
+| Situation | Result | Recorded against the hook |
+| --- | --- | --- |
+| Within the bound and the trader's limit | `Executed` | No |
+| Clean measurement past the bound | `ViolationRecorded`, swap undone | Yes |
+| Deadline passed | `DeadlineExpired` | No |
+| Zero amount | `ZeroAmount` | No |
+| Native ETH pool | `UnsupportedCurrency` | No |
+| Zero recipient | `InvalidRecipient` | No |
+| Hook not Active, code changed, or bond not counting | `HookNotGuardable(reason)` | No |
+| Static pool fee above the hallmark | `NonConforming(PoolFeeAboveHallmark)` | No |
+| Baseline cannot fill the amount | `NonConforming(BaselinePartialFill)` | No |
+| Meter limit reached | `StepLimitExceeded`, `CrossingLimitExceeded` | No |
+| Hook or PoolManager reverts, out of gas, bad hook response | `NonConforming(SwapFailed)` | No |
+| Real swap fills only part of the amount | `NonConforming(ActualPartialFill)` | No |
+| Unrecognized failure in the measured frame | `NonConforming(UnexpectedFailure)` | No |
+| Result within the bound but beyond the trader's limit | `LimitNotMet` | No |
+| Recording the violation fails | `ViolationRecorded` returned, `ViolationRecordingFailed` emitted | No |
+
+Reverts move no tokens. See [Handling errors](/docs/developers/errors) for decoding.
