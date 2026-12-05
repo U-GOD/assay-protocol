@@ -10,8 +10,8 @@ Single source of truth for frontend progress. Protocol status stays in `docs/STA
 | Stage 3 plan | Done | `IMPLEMENTATION_PLAN.md`, `SDK_BOUNDARY.md` |
 | F1 Workspace and console foundation | DONE (Claude Code, 2026-12-05) | All five acceptance items met; see F1 evidence |
 | F2 Local stack | DONE (Claude Code, 2026-12-05) | See F2 evidence |
-| F3 Public site | IN PROGRESS (Claude Code, 2026-12-05) | All four routes built and tested; JavaScript budget open (see F3 evidence) |
-| F4 Documentation | NOT STARTED | |
+| F3 Public site | DONE (Claude Code, 2026-12-05) | Budget criterion replaced by maintainer decision; see F3 evidence |
+| F4 Documentation | DONE (Claude Code, 2026-12-05) | 64 pages, search, previous and next links, link check; see F4 evidence |
 | F5 Application read paths | NOT STARTED | Fixture adapter first |
 | F6 Guarded swap | NOT STARTED | |
 | F7 SDK integration | BLOCKED on M4.2 (Cursor) | |
@@ -72,13 +72,31 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 | End to end | 50 of 50 pass: 6 routes x 4 viewports x 2 themes (overflow, console errors, axe WCAG 2.2 AA, skip link, one `h1`), plus site-menu keyboard test and docs-menu default-state test |
 | Visual inspection | Desktop and 390 px for all site pages; element captures at 390 and 320 px of the figure, menu and tables. Fixed: the close figure labels at 390 px (bound label now ends at its line); the docs menu now starts closed below 960 px and open on desktop; base-unit numbers wrapping mid-group (now wrap only at commas, and the demo table stacks below 640 px) |
 | Accuracy review | Fixed: the hero called the bait amount "delivered" (a violating swap delivers nothing); the namer rule includes accounts the hook approves; bound rounding favors the hook, not the trader; the bounty default is the swap's sender, not necessarily the trader. Custom-curve hooks are stated as unsupported everywhere |
-| JavaScript budget | **Not met.** Every page loads about 174 KB of compressed JavaScript, of which about 165 KB is the shared Next.js 16.4.6 and React 19.3.1 runtime, and 4 to 9 KB is our code. The 90 KB budget cannot be met with the approved App Router stack. Proposed replacement criterion: page-specific JavaScript under 30 KB compressed beyond the framework baseline, with the baseline recorded per release. Needs the maintainer's acknowledgment |
+| JavaScript budget | Met under the approved replacement (2026-12-05): under 30 KB of compressed page-specific JavaScript beyond the shared framework baseline. Site pages: 3.9 to 4.4 KB of their own on a 170.8 KB shared baseline (`pnpm report:js`) |
+
+## F4 evidence (2026-12-05)
+
+| Check | Result |
+|---|---|
+| Pages | 64, matching `ROUTES.md` section 3 (Introduction at `/docs`; `developers/devstack` replaces `developers/anvil`). Written from the contracts, `SDK_BOUNDARY.md`, `IMPLEMENTATION_PLAN.md`, `DECISIONS.md`, `OPERATORS.md` and the recorded limitations. Procedural pages follow the page template |
+| Source labels | `<Source>` marks local DevStack data, example values, planned features (SDK, application screens) and the absence of live data. No public addresses, metrics or deployments appear; `reference/addresses` says none exist |
+| Accuracy checks | Constants and router behavior checked against the sources (recording failure still returns `ViolationRecorded`; native ETH refusal; payer and reporter). The `cast` swap example in `developers/examples` was run against a fresh DevStack: outcome 0, 1e18 in, 995506739890164752 out |
+| DevStack guide | `/docs/developers/devstack`; the landing page links to it instead of naming the repository path. `/protocol`, `/how-it-works` and `/security` gained "In the documentation" links; the reviews caption links to the repository folder |
+| Search | `/docs/search-index.json`, built at build time from the MDX sources (heading and paragraph level), fetched on first use; 27.7 KB compressed. No dependency (minisearch not used) |
+| Previous and next | From the sidebar order in `nav.ts` |
+| Unit tests | 22 of 22: nav and page parity, titles, no em dashes, every internal link and anchor in MDX and site TSX resolves (more than 50 links), parser and search tests on real content |
+| End to end | 80 of 80: the 6 F3 routes plus three docs routes at 4 viewports x 2 themes; all 64 docs pages at 1440, 390 and 320 px (overflow, one `h1`, axe WCAG 2.2 AA); search with the keyboard on desktop and a phone; previous and next links; the two menu tests |
+| JavaScript | `pnpm report:js`: shared baseline 170.8 KB; docs pages 6.9 KB page-specific (search and pager), site pages 3.9 to 4.4 KB; all within the 30 KB budget |
+| Visual inspection | Desktop 1440 px and phone 390 px: DevStack page, search panel open, pager, hallmarks page; element captures of tables and code blocks. Fixed: the copy button covered long command lines (now in its own row); identifiers in tables broke mid-word or widened the page at 320 px (tables now scroll in a focusable region, identifiers stay whole); the example label sat below the mark it labels |
+| Defect fixed | Text typed into search before hydration was ignored, which made the search test flaky; the field is now adopted on mount and the index loads whenever a query exists. Search tests then passed three repeated runs |
+| Dependencies | `remark-gfm` 4.0.1 (tables), pinned |
 
 ## Known issues and open points
 
-- F3: the JavaScript budget above.
 - The stacked demo table below 640 px uses `display: block` on table rows. Chromium keeps table semantics; WebKit may not. Verify in F8 (WebKit run) and add explicit roles if needed.
-- The architecture diagram scrolls horizontally below 700 px inside a focusable region, rather than shrinking text below a legible size.
+- The architecture diagram scrolls horizontally below 700 px inside a focusable region, rather than shrinking text below a legible size. Wide documentation tables do the same on narrow screens.
+- The docs sidebar does not scroll the current page into view; on long sections the current entry can be below the fold of the sidebar. Candidate for F8.
+- Documentation reflects the contracts at this commit. When a contract, parameter or decision changes, update the matching docs page; the link test does not detect content drift.
 - Without JavaScript, the collapsed menus stay closed below 960 px. Every destination is also linked from the footer.
 
 - `Readout` and `Address` primitives are deferred to F5, where they first have data to show; F1 built the others.
@@ -88,6 +106,13 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 - The hero numbers are measured DevStack values, labeled as a local Anvil run. No invented example values remain on the site.
 
 ## Handoff
+
+### 2026-12-05, Claude Code (F3 and F4 done)
+
+- **Completed**: F3 accepted with the replacement JavaScript budget; `scripts/js-report.mjs` (`pnpm report:js`). F4: 64 MDX pages; `src/docs/content.ts` (parser), `src/docs/search.ts`, the search index route, `DocsSearch`, `DocsPager`, `Source`, the docs header with search; scrollable MDX tables; `tests/unit/docs.test.ts`; extended e2e spec.
+- **Remote**: `origin/main` was at `b2cee88` (the last F3 commit) when F4 started, an ancestor of local `main`. Verify again before any push.
+- **Next**: F5, application read paths with the fixture adapter (`IMPLEMENTATION_PLAN.md`).
+- **Resume**: `git log --oneline -80`; read this file; from `console/`: `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm report:js`, then the e2e command in the F1 evidence.
 
 ### 2026-12-05, Claude Code (F2 done, F3 in progress)
 
