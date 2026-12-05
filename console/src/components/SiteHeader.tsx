@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { ButtonLink } from "./ButtonLink";
-import { siteNav } from "./nav";
+import { Collapsible } from "./Collapsible";
+import { SiteNavLinks } from "./SiteNavLinks";
 import { Wordmark } from "./Wordmark";
 import styles from "./SiteHeader.module.css";
 
@@ -10,15 +10,13 @@ export function SiteHeader() {
       <div className={styles.inner}>
         <Wordmark />
         <nav aria-label="Site" className={styles.nav}>
-          <ul>
-            {siteNav.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href}>{item.label}</Link>
-              </li>
-            ))}
-          </ul>
+          <Collapsible label="Menu" variant="overlay">
+            <SiteNavLinks />
+          </Collapsible>
         </nav>
-        <ButtonLink href="/app">Open the app</ButtonLink>
+        <span className={styles.cta}>
+          <ButtonLink href="/app">Open the app</ButtonLink>
+        </span>
       </div>
     </header>
   );
