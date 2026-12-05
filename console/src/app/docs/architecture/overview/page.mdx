@@ -1,0 +1,34 @@
+export const metadata = { title: "Architecture overview" };
+
+# Architecture overview
+
+Four Assay contracts around an unmodified Uniswap v4 PoolManager, plus an ENS review resolver.
+
+## Components
+
+| Component | Responsibility | Holds value |
+| --- | --- | --- |
+| `AssayRouter` | Guard check, baseline, measured swap, envelope check, settlement, violation reporting | Transiently, during settlement |
+| `CurveMeter` | Library inside the router: exact hook-free amounts from PoolManager state | No |
+| `AssayRegistry` | Hook binding, operator, code hash, hallmarks and timelock, status, ENSv2 subregistry | No (owns the parent name) |
+| `BondVault` | Bonds, unbonding, freezing, bounties, burning, claims | Yes (native ETH) |
+| `AssayResolver` | ENS records computed from registry and vault state | No |
+| Review resolver | ENS `PermissionedResolver` with one record key per reviewer | No |
+
+## Calls between contracts
+
+- `AssayRouter` calls `AssayRegistry.guardView`, reads the PoolManager through `CurveMeter`, calls `PoolManager.unlock`, `swap`, `sync`, `settle` and `take`, and on a violation `AssayRegistry.recordViolation`.
+- `AssayRegistry.recordViolation` updates status and calls `BondVault.onViolation`. `guardView` calls `BondVault.isBonded`.
+- `BondVault` calls `AssayRegistry.operatorOf` to authorize operators.
+- `AssayResolver` reads the registry and vault, and forwards some keys with `staticcall` to the review resolver and to the operator's records resolver.
+
+There are no other cross-contract calls. Addresses are wired once at deployment; no setter can change them.
+
+## Security boundaries
+
+1. **Measured frame**: only the router's own code can produce a violation result.
+2. **Accounting**: only `BondVault` holds bonds; only the registry can freeze them, only from `recordViolation`, which only the router can call.
+3. **Declaration**: only the operator proposes hallmarks; loosening is timelocked; hallmarks live in registry storage.
+4. **Name**: the registry owns the parent ENS name; nobody can repoint it.
+
+The diagram on the [protocol page](/protocol) shows the same structure.
