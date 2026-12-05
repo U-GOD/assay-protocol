@@ -106,6 +106,30 @@ contract EthRegistryStub {
         require(!reverting, "stub reverts");
         return anyId;
     }
+
+    /// Routing roles on a token: by default only its owner holds them; `setSharedRoles` models another account
+    /// holding one (independent review IR-05).
+    mapping(uint256 => bool) public sharedRoles;
+
+    function setSharedRoles(string calldata label, bool shared) external {
+        sharedRoles[uint256(keccak256(bytes(label)))] = shared;
+    }
+
+    function isOnlyAssignee(uint256 tokenId, uint256, address account) external view returns (bool) {
+        require(!reverting, "stub reverts");
+        return !sharedRoles[tokenId] && ownerOf[tokenId] == account;
+    }
+}
+
+/// @notice Review resolver stub: answers like `ExtendedRecordsResolver` and reports, per node, whether the node has a
+///         record of its own (`getRecordId`, as PermissionedResolver does). Without one, PermissionedResolver would
+///         answer from its default record (independent review IR-02).
+contract ReviewResolverStub is ExtendedRecordsResolver {
+    mapping(bytes32 => uint256) public getRecordId;
+
+    function setRecordId(bytes32 node, uint256 id) external {
+        getRecordId[node] = id;
+    }
 }
 
 /// @notice Returns exactly the bytes it was given, for every call (fuzzing the forwarding decoder).
