@@ -1,0 +1,23 @@
+export const metadata = { title: "SDK" };
+
+# SDK
+
+<Source kind="planned" />
+
+The TypeScript SDK (`sdk/`, viem) is in development. It will provide addresses per network, reads of hooks, hallmarks, bonds and events, swap simulation, transaction builders and decoding of outcomes and errors.
+
+## The interface the console uses
+
+The console is built against a typed boundary that the SDK will implement. It is public in the repository: [SDK boundary](https://github.com/U-GOD/assay-protocol/blob/main/docs/frontend/SDK_BOUNDARY.md). The main calls:
+
+| Call | Returns |
+| --- | --- |
+| `getNetwork()` | Network, contract addresses, deployment block, whether ENS is available |
+| `listHooks()`, `getHook(address)` | Status, hallmark, bond, guardability, permissions |
+| `listPools({ hook })` | Pools using a hook, and whether each is supported |
+| `listEvents(filter)` | Decoded protocol events |
+| `previewSwap(request)` | The predicted outcome from a simulation |
+| `buildSwap`, `buildApproval`, `buildSettle` | Unsigned transaction requests |
+| `decodeSwapReceipt`, `decodeError` | Typed outcomes and errors |
+
+Until the SDK ships, use the contract calls in [Contract interfaces](/docs/developers/interfaces).
