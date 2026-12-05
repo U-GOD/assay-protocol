@@ -369,11 +369,13 @@ contract AssayRouterRemediationTest is RouterTestBase {
         assertEq(vault.lastReporter(), trader);
     }
 
-    function test_F05_copiedTransactionStillPaysTheNamedReporter() public {
+    /// Only a byte-for-byte replay is bound to the named reporter. The field is not authentication: a sender that
+    /// rewrites it is paid instead (M26RemediationRouterReview.test_N02_frontRunnerRewritesReporterField, D-022).
+    function test_F05_verbatimReplayPaysTheNamedReporter() public {
         (, PoolKey memory k) = _bait(0x143);
         IAssayRouter.GuardedSwap memory p = _params(k, true, -1e18);
         p.reporter = alice;
-        // A front-runner resends the same calldata from its own account.
+        // Another account replays the same calldata unchanged.
         _fund(attacker, 1e30);
         vm.startPrank(attacker);
         MockERC20(Currency.unwrap(currency0)).approve(address(router), type(uint256).max);
