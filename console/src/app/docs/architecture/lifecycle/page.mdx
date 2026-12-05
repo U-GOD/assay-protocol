@@ -1,0 +1,28 @@
+export const metadata = { title: "Hook lifecycle" };
+
+# Hook lifecycle
+
+From registration to revocation.
+
+## States and transitions
+
+| From | Action | To | Condition |
+| --- | --- | --- | --- |
+| None | `register` | Registered | namer, valid label, supported permissions |
+| Registered | `activate` | Active | bond counts |
+| Active | violation recorded | Suspended | clean measurement past the bound |
+| Suspended | `reinstate` | Registered | two days after suspension |
+| Suspended | third strike | Revoked | strikes reach 3 |
+| Registered or Active | `retire` | Revoked | operator |
+
+Revoked is terminal.
+
+## Timeline of a violation
+
+1. Violation recorded: hook Suspended, strikes increased, bond frozen.
+2. One day later: anyone can `settle` (20% to the reporter, 80% burned).
+3. Two days after suspension: the operator may `reinstate`, post a new bond and `activate`.
+
+## Hallmark changes over time
+
+A tightening applies at once. A loosening applies two days after it was proposed, and unbonding takes three days, so an operator cannot loosen and leave before the loosening applies.
