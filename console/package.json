@@ -11,7 +11,8 @@
     "start": "next start --port 3100",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "report:js": "node scripts/js-report.mjs"
   },
   "dependencies": {
     "@mdx-js/loader": "3.1.1",
@@ -19,7 +20,8 @@
     "@next/mdx": "16.4.6",
     "next": "16.4.6",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "remark-gfm": "4.0.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
