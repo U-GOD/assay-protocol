@@ -45,7 +45,7 @@ For v1 (single-hop swaps on ERC-20 pairs):
 
 1. Compute an exact hook-free baseline for a swap from PoolManager state (implemented: `CurveMeter`).
 2. Execute guarded swaps whose trader cost is within the declared envelope, or revert (implemented).
-3. Record violations only from clean, complete measurements, so a hook is never slashed for measurement noise, its own reverts or gas use, partial fills, or a pool's static LP fee above its hallmark (implemented). A hook remains responsible for its behavior in every pool that uses it and for every `hookData` a trader can pass; see [`docs/OPERATORS.md`](docs/OPERATORS.md).
+3. Record violations only from clean, complete measurements, so a hook is never slashed for measurement noise, its own reverts or gas use, partial fills, or a pool's static LP fee above its hallmark (implemented). Custom-curve hooks (`beforeSwapReturnDelta`) cannot register, because third-party liquidity could frame them (D-023). A hook remains responsible for its behavior in every pool that uses it, for every `hookData` a trader can pass, and for any action it takes before a swap; see [`docs/OPERATORS.md`](docs/OPERATORS.md).
 4. Publish each hook's identity, hallmark and status through ENSv2, with an explicit suspended status (specified; integration validated on a Sepolia fork).
 5. Back hallmarks with operator bonds that fund capped bounties for reporters and are otherwise burned (implemented; burned ETH stays locked in the vault until Q-009 is decided).
 
@@ -212,7 +212,7 @@ Design points confirmed on the fork:
 - The ENSv2 Sepolia deployment has changed before. Addresses are pinned with code hashes in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) and must be re-checked before use.
 - The parent ENS name is held by a contract; how it is renewed is an open question (Q-002).
 - Anyone can create a Uniswap v4 pool that uses a registered hook, and traders choose `hookData`. The router refuses pools whose static LP fee exceeds the hallmark, but it measures everything else the hook does in any pool with any `hookData`. Operators must restrict unsupported pools in `beforeInitialize` and cap every input-dependent cost (fees from `hookData`, oracles, volatility, public configuration) inside the hallmark. Otherwise a third party can cause a violation and earn the bounty. See [`docs/OPERATORS.md`](docs/OPERATORS.md).
-- A report transaction is public. A copy sent by someone else still pays the reporter it names, but another party can send its own independent report first. Reporters who want to avoid that should use a private transaction service.
+- A report transaction is public, and its `reporter` field is not authenticated. Anyone who sees it pending can send the same swap naming itself as reporter, at no token cost, and the first report recorded wins; only a byte-for-byte replay still pays the original reporter. Private transaction submission reduces exposure to the public mempool but does not guarantee the bounty.
 - No admin exists after deployment wiring. Bugs cannot be patched in place; a new deployment would be needed.
 
 ## 12. Supported and unsupported behavior
@@ -223,7 +223,7 @@ Design points confirmed on the fork:
 | ERC-20 / ERC-20 pools | Native ETH pairs |
 | Exact input and exact output | Fee-on-transfer and rebasing tokens |
 | Dynamic LP fees, static LP fees up to the hallmark's maximum, protocol fees | Hooks that fill only part of the amount, pools whose concentrated liquidity cannot fill the swap, and pools whose static LP fee exceeds the hallmark |
-| Hooks with any permissions, including custom curves that fully fill, whose effect stays within the envelope | Proxy or upgradeable hooks (pinned code hash) |
+| Hooks with any permissions except those listed opposite, including `beforeSwap` (dynamic-fee overrides, pre-swap actions) and `afterSwapReturnDelta` (fee adjustments), whose effect stays within the envelope | Custom-curve hooks (`beforeSwapReturnDelta`) and hooks with liquidity return deltas: refused at registration (D-023). Proxy or upgradeable hooks (pinned code hash) |
 | Swaps within the meter's step and crossing caps | Swaps that exceed the caps (non-conforming, nothing recorded) |
 
 ## 13. Repository structure
