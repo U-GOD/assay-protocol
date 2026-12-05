@@ -1,0 +1,5 @@
+.button { display: inline-flex; white-space: nowrap; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: var(--radius); font: 500 15px/1.2 var(--font-body); text-decoration: none; border: 1px solid transparent; transition: background-color var(--dur-state) var(--ease), border-color var(--dur-state) var(--ease); }
+.primary { background: var(--accent); color: var(--accent-ink); }
+.primary:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.secondary { border-color: var(--control); color: var(--ink); }
+.secondary:hover { border-color: var(--ink); color: var(--ink); }
