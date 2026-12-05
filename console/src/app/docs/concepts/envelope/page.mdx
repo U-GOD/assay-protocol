@@ -1,0 +1,31 @@
+export const metadata = { title: "The cost envelope" };
+
+# The cost envelope
+
+The bound a guarded swap's real result must respect.
+
+## Formula
+
+With a full fill, the trader's specified amount is exact, so every hook effect lands on the other side. The router checks:
+
+- **Exact input**: the trader must receive at least `floor(baselineOut * (10000 - maxExtraBps) / 10000)`.
+- **Exact output**: the trader must pay at most `ceil(baselineIn * (10000 + maxExtraBps) / 10000)`.
+
+`maxExtraBps` is the hallmark value for the swap's direction. Rounding goes the hook's way by at most one unit, so rounding can never create a violation. There is no other tolerance.
+
+## Worked example
+
+<Source kind="local" />
+
+Exact input of 1 DEMA for DEMB, hallmark 30 bp, from the DevStack demonstration:
+
+| Quantity | Base units |
+| --- | --- |
+| Baseline output | 996503243133298050 |
+| Bound: floor(996503243133298050 * 9970 / 10000) | 993513733403898155 |
+| `steady` (takes 10 bp): delivered | 995506739890164752, inside |
+| `bait` (takes 75 bp): measured | 989029468809798315, 45 bp past the bound |
+
+## What the bound covers
+
+The bound is on the trader's total cost. Dynamic LP fees and hook-returned deltas are not separated: a hook may use its allowance as a fee, an adjustment, or both. The trader's own limit (`limitAmount`) is checked as well, separately.
