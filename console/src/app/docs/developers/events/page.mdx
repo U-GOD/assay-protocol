@@ -1,0 +1,25 @@
+export const metadata = { title: "Consuming events" };
+
+# Consuming events
+
+## Where to start
+
+Read from the deployment block, in chunks your RPC provider accepts. There is no on-chain list of hooks: build it from `HookRegistered`.
+
+## Which events answer which question
+
+| Question | Event |
+| --- | --- |
+| Which hooks exist? | `HookRegistered` (registry) |
+| Did a swap execute, and how close to the bound? | `GuardedSwapExecuted` (router), with `baselineAmount` |
+| Was a violation measured? | `ViolationDetected` (router), with full evidence |
+| Was it recorded? | `ViolationRecorded` (registry); `ViolationRecordingFailed` (router) if not |
+| Bond changes | `Bonded`, `UnbondStarted`, `UnbondCancelled`, `Withdrawn`, `Frozen`, `Settled`, `Claimed` (vault) |
+| Hallmark changes | `HallmarkActivated`, `HallmarkQueued` (registry) |
+
+## Cautions
+
+- `cast logs` needs the `indexed` keywords in the signature to decode.
+- Do not poll in tight loops; cache results by block.
+
+Signatures: [Events](/docs/reference/events).
