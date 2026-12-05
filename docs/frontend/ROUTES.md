@@ -2,7 +2,7 @@
 
 Status: Stage 2 proposal, 2026-12-05. Every route lists its data source, so that no screen is designed around data the protocol does not have.
 
-## 1. Public site (`web/src/app/(site)`)
+## 1. Public site (`console/src/app/(site)`)
 
 Layout: site navigation (Protocol, How it works, Security, Documentation, and "Open the app"), footer. Static, light theme by default.
 
@@ -17,7 +17,7 @@ Layout: site navigation (Protocol, How it works, Security, Documentation, and "O
 
 Footer links (verified): repository `https://github.com/U-GOD/assay-protocol`, documentation, application, license (MIT, with CurveMeter under BUSL-1.1, D-004).
 
-## 2. Application (`web/src/app/app`)
+## 2. Application (`console/src/app/app`)
 
 Layout: application bar (Overview, Hooks, Swap, Activity, Reviews), network selector, account control. Every data panel shows the block it was read at.
 
@@ -33,7 +33,7 @@ Layout: application bar (Overview, Hooks, Swap, Activity, Reviews), network sele
 
 No `/app/settings`: theme and network live in the application bar.
 
-## 3. Documentation (`web/src/app/docs`)
+## 3. Documentation (`console/src/app/docs`)
 
 Layout: documentation header (product switch, search), left sidebar, article, right table of contents, previous and next links. Each page states its status when it describes something planned.
 
