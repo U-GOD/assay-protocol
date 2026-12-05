@@ -139,7 +139,7 @@ There are no other cross-contract calls. Deployment wires the addresses once; no
 ### 3.1 Hook registration
 
 1. Operator deploys the hook (Assay is not involved in deployment).
-2. Operator calls `AssayRegistry.register(label, hook, hallmark, recordsResolver)`. Checks: label syntax, label unused, hook unregistered, hook has code, caller is a namer of the hook (D-010), hallmark valid. Effects: binding stored, operator recorded, code hash pinned, status `Registered`.
+2. Operator calls `AssayRegistry.register(label, hook, hallmark, recordsResolver)`. Checks: hook address carries none of the rejected v4 permission bits 3, 1, 0 (D-023; checked first, before any state is written), label syntax, label unused, hook unregistered, hook has code, caller is a namer of the hook (D-010), hallmark valid. Effects: binding stored, operator recorded, code hash pinned, status `Registered`.
 3. Operator deposits a bond into `BondVault` (`bond(hook)`, payable).
 4. Operator calls `AssayRegistry.activate(hook)`: requires status `Registered` and `BondVault.isBonded(hook)`; status becomes `Active`.
 
@@ -284,6 +284,7 @@ Each invariant names the tests that must cover it.
 | I-14 | No address, including the deployer, can change wiring (router, registry, vault, resolver, parent name subregistry/resolver) after deployment. | M2.1, M2.2, M3.3 tests |
 | I-15 | A guarded swap on a pool whose static LP fee exceeds the hallmark never records a violation; no pool configuration a third party can choose records a violation against a hook that takes nothing and sets no fee. | M2.6 remediation tests (`AssayRouterRemediationTest`) |
 | I-16 | A bond counts toward `isBonded` exactly while it is at least `MIN_BOND`, not frozen and not withdrawable; `beginUnbond` and `cancelUnbond` never change `isBonded` at the time of the call. | M2.2 invariant, M2.6 remediation tests |
+| I-17 | No hook whose address carries v4 permission bit 3 (beforeSwapReturnDelta), 1 or 0 (liquidity return deltas) ever has a registry record, an operator, a bond, an Active status or a recorded violation (D-023). | `AssayRegistryHookScopeTest`, `AssayRouterHookScopeTest`, `M26RemediationRouterReview.test_N01_*` |
 
 ---
 
@@ -352,7 +353,7 @@ struct HookRecord {
 
 Functions (operator-facing):
 
-- `register(string label, address hook, Hallmark h, address recordsResolver)`: namer only (D-010).
+- `register(string label, address hook, Hallmark h, address recordsResolver)`: namer only (D-010). Reverts `UnsupportedHookPermissions(uint160 rejectedFlags)` if `uint160(hook) & REJECTED_HOOK_FLAGS != 0`, where `REJECTED_HOOK_FLAGS` (public constant, `0xB`) is `Hooks.BEFORE_SWAP_RETURNS_DELTA_FLAG | Hooks.AFTER_ADD_LIQUIDITY_RETURNS_DELTA_FLAG | Hooks.AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA_FLAG` from the pinned v4-core (D-023).
 - `activate(address hook)`: operator; requires `Registered` and bonded.
 - `proposeHallmark(address hook, Hallmark h)`: operator; D-016.
 - `setRecordsResolver(address hook, address r)`: operator.
