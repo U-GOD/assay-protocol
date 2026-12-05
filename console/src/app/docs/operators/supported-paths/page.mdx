@@ -1,0 +1,18 @@
+export const metadata = { title: "Supported swap paths" };
+
+# Supported swap paths
+
+Which swaps through your hook are measured, refused or outside Assay entirely.
+
+| Path | Treatment |
+| --- | --- |
+| Single-hop swap through `AssayRouter`, ERC-20 pair, fee within the hallmark | Measured |
+| Same, dynamic-fee pool | Measured; your hook sets the fee |
+| Static pool fee above `maxLpFeePips` | Refused (`PoolFeeAboveHallmark`); never recorded |
+| Native ETH pair | Refused (`UnsupportedCurrency`) |
+| Baseline beyond 256 steps or 64 crossings | Refused |
+| Any other router, or a multi-hop route | Not seen by Assay |
+
+## What this means for you
+
+You are responsible for every measured path, including pools you did not create and every `hookData` a trader can choose. You are never slashed for refused paths, reverts, gas use or partial fills.
