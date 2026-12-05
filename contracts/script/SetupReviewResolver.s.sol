@@ -15,13 +15,18 @@ interface IPermissionedResolverSetup {
     function initialize(ResolverGrant[] calldata grants, bytes[] calldata calls) external;
     function grantSetterRoles(bytes calldata setter, address account) external returns (bool);
     function setText(bytes calldata name, string calldata key, string calldata value) external;
+    function grantRootRoles(uint256 roleBitmap, address account) external returns (bool);
+    function revokeRootRoles(uint256 roleBitmap, address account) external returns (bool);
+    function roles(uint256 resource, address account) external view returns (uint256);
+    function roleCount(uint256 resource) external view returns (uint256);
 }
 
 /// @title Review resolver setup (M3.2)
 /// @notice Deploys an `ERC1967Proxy` of the live `PermissionedResolver` implementation, makes the caller the only
 ///         text-role administrator, and grants each reviewer `setText` for exactly one key, `assay.review.<id>`, on
 ///         every name. No other role is granted: in particular nobody holds `ROLE_UPGRADE`, so the proxy cannot be
-///         upgraded. Whether the administrator role is later kept or renounced is open question Q-006.
+///         upgraded. Whether the administrator role is kept, moved or renounced is maintainer decision Q-006
+///         (`handOffAdmin`). While held, the administrator can also write any reviewer's key (review finding IR-01).
 /// @dev The account that sends the grants must be `admin` (the test contract in tests, the broadcaster in the script). Used by `SetupReviewResolver` and by
 ///      `test/fork/ReviewResolver.fork.t.sol`.
 library ReviewResolverSetup {
@@ -45,10 +50,13 @@ library ReviewResolverSetup {
         internal
         returns (IPermissionedResolverSetup rr)
     {
-        if (admin == address(0)) revert InvalidAdmin();
-        if (IMPLEMENTATION.codehash != IMPLEMENTATION_CODEHASH) {
-            revert ImplementationCodeHashMismatch(IMPLEMENTATION.codehash);
-        }
+        validateReviewers(reviewers, ids);
+        rr = deployProxy(admin);
+        grantReviewers(rr, reviewers, ids);
+    }
+
+    /// @notice Reverts unless every reviewer is non-zero with a valid, unique id.
+    function validateReviewers(address[] memory reviewers, string[] memory ids) internal pure {
         if (reviewers.length != ids.length) revert LengthMismatch();
         for (uint256 i; i < ids.length; i++) {
             if (reviewers[i] == address(0)) revert InvalidReviewer(i);
@@ -57,7 +65,15 @@ library ReviewResolverSetup {
                 if (keccak256(bytes(ids[j])) == keccak256(bytes(ids[i]))) revert DuplicateReviewerId(i);
             }
         }
+    }
 
+    /// @notice Deploys the proxy with `admin` as the only text-role administrator. One contract creation and no
+    ///         other transaction, so a deployment script can predict the addresses created after it.
+    function deployProxy(address admin) internal returns (IPermissionedResolverSetup rr) {
+        if (admin == address(0)) revert InvalidAdmin();
+        if (IMPLEMENTATION.codehash != IMPLEMENTATION_CODEHASH) {
+            revert ImplementationCodeHashMismatch(IMPLEMENTATION.codehash);
+        }
         ResolverGrant[] memory grants = new ResolverGrant[](1);
         grants[0] = ResolverGrant(admin, ROLE_SET_TEXT_ADMIN);
         rr = IPermissionedResolverSetup(
@@ -67,11 +83,26 @@ library ReviewResolverSetup {
                 )
             )
         );
+    }
+
+    /// @notice Grants each reviewer `setText` for its own key. The caller must hold `ROLE_SET_TEXT_ADMIN`.
+    function grantReviewers(IPermissionedResolverSetup rr, address[] memory reviewers, string[] memory ids)
+        internal
+    {
+        validateReviewers(reviewers, ids);
         for (uint256 i; i < ids.length; i++) {
             rr.grantSetterRoles(
                 abi.encodeCall(IPermissionedResolverSetup.setText, ("", reviewKey(ids[i]), "")), reviewers[i]
             );
         }
+    }
+
+    /// @notice Moves the caller's administrator role to `next`, or gives it up if `next` is zero (Q-006). After a
+    ///         renunciation nobody can add, replace or revoke a reviewer on this instance.
+    function handOffAdmin(IPermissionedResolverSetup rr, address current, address next) internal {
+        if (next == current) return;
+        if (next != address(0)) rr.grantRootRoles(ROLE_SET_TEXT_ADMIN, next);
+        rr.revokeRootRoles(ROLE_SET_TEXT_ADMIN, current);
     }
 
     /// @notice The record key a reviewer writes.
