@@ -2,12 +2,15 @@
 // For every prerendered HTML page, collects the script chunks it references. Chunks referenced by every page are
 // the shared baseline (the Next.js and React runtime plus the root layout); the rest are page-specific. Sizes are
 // gzip level 9, as a stable stand-in for transfer size. Budget (IMPLEMENTATION_PLAN.md, approved 2026-12-05):
-// page-specific JavaScript under 30 KB compressed. Exits with status 1 if any page exceeds it.
+// page-specific JavaScript under 30 KB compressed. Exits with status 1 if any page exceeds it. Chunks that no
+// prerendered page references (loaded on demand, such as the fixture adapter, or used only by dynamic routes) are
+// listed separately so nothing is left out silently.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
-const root = new URL("../.next/", import.meta.url).pathname;
+// Usage: node scripts/js-report.mjs [build directory, default .next]; the fixture build is .next-fixture.
+const root = join(new URL("../", import.meta.url).pathname, process.argv[2] ?? ".next");
 const appDir = join(root, "server/app");
 const BUDGET = 30 * 1024;
 
@@ -45,5 +48,15 @@ for (const p of pages.sort((a, b) => a.route.localeCompare(b.route))) {
   if (own > BUDGET) over++;
   console.log(p.route.padEnd(40) + kb(own).padStart(15) + kb(own + sharedBytes).padStart(12) + (own > BUDGET ? "  OVER BUDGET" : ""));
 }
+const referenced = new Set(pages.flatMap((p) => p.chunks));
+const chunkDir = join(root, "static/chunks");
+const unreferenced = readdirSync(chunkDir)
+  .filter((n) => n.endsWith(".js"))
+  .map((n) => `/_next/static/chunks/${n}`)
+  .filter((c) => !referenced.has(c));
+console.log(
+  `Not referenced by any prerendered page (loaded on demand, or used only by dynamic routes): ${unreferenced.length} chunks, ` +
+    `${kb(unreferenced.reduce((n, c) => n + gz(c), 0))} in total.`,
+);
 console.log(`Budget: page-specific under ${kb(BUDGET)}. ${over === 0 ? "All pages within budget." : `${over} page(s) over budget.`}`);
 process.exit(over === 0 ? 0 : 1);
