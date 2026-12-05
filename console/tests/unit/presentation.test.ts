@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { formatUnitsTruncated, groupDigits } from "@/components/format";
 import { formatPips } from "@/components/HallmarkMark";
 import { labelAnchor, scaleX } from "@/components/scale";
@@ -49,7 +49,11 @@ describe("data mode", () => {
   it("loads no protocol without an adapter, and the fixture adapter only in fixture mode", async () => {
     expect(await loadProtocol("none")).toBeNull();
     expect(await loadProtocol("sdk")).toBeNull(); // the SDK adapter registers in F7
+    // Outside a fixture build the fixture branch is dead code, whatever mode is asked for.
+    expect(await loadProtocol("fixture")).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_ASSAY_DATA", "fixture");
     const loaded = await loadProtocol("fixture", "not-a-scenario");
+    vi.unstubAllEnvs();
     expect(loaded?.fixture?.scenario).toBe("default");
   });
 });
