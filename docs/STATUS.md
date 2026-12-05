@@ -45,7 +45,7 @@ Last updated: 2026-12-04 by Claude Code.
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
-| B6 | M2.6 remediation review finding N-01 (High): third-party liquidity frames honest custom-curve hooks in their own pools; needs a maintainer decision (documentation scope, non-slashable class, or a registry check), then a short re-review | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | maintainer |
+| B6 | M2.6 remediation review finding N-01 (High): third-party liquidity frames honest custom-curve hooks in their own pools. Maintainer chose registration enforcement; permission analysis done (`docs/reviews/M2.6-N01-permission-analysis.md`), proposed boundary awaits approval of decisions A to C, then implementation and re-review | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -230,3 +230,9 @@ Template:
 - Process exception (P-01): remediation commits `bf44e13` to `5d4aa65` (12 commits) do not compile on their own, contrary to AGENTS.md section 14, and did not say so. `3084ca3` is the first coherent commit. History is pushed and is not rewritten.
 - Blocked on: maintainer decision for N-01 (B6). Do not start M3.1 or deployment work.
 - Next task for Claude Code after the decision: implement the chosen N-01 option with N-02 and I-01 wording, then a short re-review.
+
+### 2026-12-05, Claude Code (eighth entry: N-01 permission analysis)
+- Maintainer decision: custom-curve hooks get no slashable assurance in v1; enforce at registration if permission bits are a reliable boundary.
+- Result: `BEFORE_SWAP_RETURNS_DELTA_FLAG` (bit 3) is necessary and sufficient for the N-01 mechanism, and address bits are immutable. Proposal: `AssayRegistry.register` rejects bits 3, 1 and 0 with `UnsupportedHookPermissions`; `AFTER_SWAP_RETURNS_DELTA` and `BEFORE_SWAP` stay allowed (decisions A to C in the analysis).
+- Files changed: `docs/reviews/M2.6-N01-permission-analysis.md` (new), this file. No production contract changed.
+- Blocked on: maintainer confirmation of decisions A to C. M2.6 stays BLOCKED. No naming migration, deployment or M3 work.
