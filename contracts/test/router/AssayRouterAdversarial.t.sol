@@ -23,6 +23,8 @@ import {PartialFillHook} from "../fixtures/hooks/PartialFillHook.sol";
 import {CustomCurveHook} from "../fixtures/hooks/CustomCurveHook.sol";
 import {ReentrantHook} from "../fixtures/hooks/ReentrantHook.sol";
 import {ReentrantToken} from "../fixtures/tokens/ReentrantToken.sol";
+import {AssayRouter} from "../../src/router/AssayRouter.sol";
+import {ScopeFreeRegistryStub} from "../utils/ScopeFreeRegistryStub.sol";
 
 /// @title G2 gate: AssayRouter under adversarial hooks (milestone M2.3)
 /// @notice Acceptance (docs/IMPLEMENTATION_PLAN.md M2.3): harmful hooks within a clean measurement are recorded as
@@ -169,14 +171,51 @@ contract AssayRouterAdversarialTest is RouterTestBase {
         assertEq(_bal(currency1, address(h)), hook1Before);
     }
 
-    function test_customCurve_poorRate_isViolation() public {
-        CustomCurveHook h = _customCurve(1, 2);
-        PoolKey memory k = PoolKey(currency0, currency1, 3000, 60, IHooks(address(h)));
+    /// Since D-023 the registry refuses custom-curve hooks (beforeSwapReturnDelta), so they can never be guarded.
+    function test_customCurve_refusedByRegistry() public {
+        address h = _deployHook(
+            "CustomCurveHook.sol:CustomCurveHook",
+            abi.encode(manager),
+            Hooks.BEFORE_SWAP_FLAG | Hooks.BEFORE_SWAP_RETURNS_DELTA_FLAG,
+            0xCC
+        );
+        vm.prank(h);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IAssayRegistry.UnsupportedHookPermissions.selector, Hooks.BEFORE_SWAP_RETURNS_DELTA_FLAG
+            )
+        );
+        registry.register("curve", h, _hallmark(3000, 10), address(0));
+        PoolKey memory k = _pool(h, 3000);
+        vm.prank(trader);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAssayRouter.HookNotGuardable.selector, IAssayRouter.GuardFailure.NotActive)
+        );
+        router.swap(_params(k, true, -1e18));
+    }
+
+    /// Router-level evidence kept from G2, behind a registry stub that admits any hook: the router still measures a
+    /// custom curve correctly (a poor rate is a violation and nothing moves).
+    function test_customCurve_poorRate_routerDetects_scopeFreeRegistry() public {
+        (CustomCurveHook h, PoolKey memory k, AssayRouter r, ScopeFreeRegistryStub stub) = _customCurve(1, 2);
         Snapshot memory before = _snap(k);
-        (IAssayRouter.Outcome outcome,,) = _swap(_params(k, true, -1e18));
+        vm.prank(trader);
+        (IAssayRouter.Outcome outcome,,,) = r.swap(_params(k, true, -1e18));
         assertEq(uint8(outcome), uint8(IAssayRouter.Outcome.ViolationRecorded));
         _assertUnchanged(before, _snap(k));
-        _assertViolationRecorded(address(h));
+        assertEq(stub.violations(), 1);
+        assertEq(stub.lastReporter(), trader);
+        assertEq(uint8(stub.statusOf(address(h))), uint8(IAssayRegistry.Status.Suspended));
+    }
+
+    function test_customCurve_generousRate_routerExecutes_scopeFreeRegistry() public {
+        (, PoolKey memory k, AssayRouter r, ScopeFreeRegistryStub stub) = _customCurve(1, 1);
+        vm.prank(trader);
+        (IAssayRouter.Outcome outcome, uint256 amountIn, uint256 amountOut,) = r.swap(_params(k, true, -1e18));
+        assertEq(uint8(outcome), uint8(IAssayRouter.Outcome.Executed));
+        assertEq(amountIn, 1e18);
+        assertEq(amountOut, 1e18);
+        assertEq(stub.violations(), 0);
     }
 
     // ------------------------------------------------------------------
@@ -201,16 +240,6 @@ contract AssayRouterAdversarialTest is RouterTestBase {
         h.setOverride(uint24(2000) | LPFeeLibrary.OVERRIDE_FEE_FLAG);
         (IAssayRouter.Outcome outcome,,) = _swap(_params(k, true, -1e18));
         assertEq(uint8(outcome), uint8(IAssayRouter.Outcome.Executed));
-        _assertNothingRecorded(address(h));
-    }
-
-    function test_customCurve_generousRate_executes() public {
-        CustomCurveHook h = _customCurve(1, 1);
-        PoolKey memory k = PoolKey(currency0, currency1, 3000, 60, IHooks(address(h)));
-        (IAssayRouter.Outcome outcome, uint256 amountIn, uint256 amountOut) = _swap(_params(k, true, -1e18));
-        assertEq(uint8(outcome), uint8(IAssayRouter.Outcome.Executed));
-        assertEq(amountIn, 1e18);
-        assertEq(amountOut, 1e18);
         _assertNothingRecorded(address(h));
     }
 
@@ -353,7 +382,11 @@ contract AssayRouterAdversarialTest is RouterTestBase {
     // Helpers
     // ------------------------------------------------------------------
 
-    function _customCurve(uint256 num, uint256 den) internal returns (CustomCurveHook h) {
+    /// A custom-curve hook behind a second router wired to `ScopeFreeRegistryStub` (test-only, D-023).
+    function _customCurve(uint256 num, uint256 den)
+        internal
+        returns (CustomCurveHook h, PoolKey memory k, AssayRouter r, ScopeFreeRegistryStub stub)
+    {
         h = CustomCurveHook(
             _deployHook(
                 "CustomCurveHook.sol:CustomCurveHook",
@@ -364,8 +397,14 @@ contract AssayRouterAdversarialTest is RouterTestBase {
         );
         _fund(address(h), 1e30);
         h.setRate(num, den);
-        _pool(address(h), 3000);
-        _activate(address(h), "curve", _hallmark(3000, 10));
+        k = _pool(address(h), 3000);
+        stub = new ScopeFreeRegistryStub();
+        stub.activate(address(h), _hallmark(3000, 10));
+        r = new AssayRouter(manager, IAssayRegistry(address(stub)), TEST_MAX_STEPS, TEST_MAX_CROSSINGS);
+        vm.startPrank(trader);
+        MockERC20(Currency.unwrap(currency0)).approve(address(r), type(uint256).max);
+        MockERC20(Currency.unwrap(currency1)).approve(address(r), type(uint256).max);
+        vm.stopPrank();
     }
 
     function _evidenceFromLogs() internal returns (IAssayRouter.ViolationEvidence memory e) {
