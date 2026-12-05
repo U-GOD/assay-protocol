@@ -40,6 +40,8 @@ interface IETHRegistryLive {
     function setResolver(uint256, address) external;
     function getTokenId(uint256) external view returns (uint256);
     function ownerOf(uint256) external view returns (address);
+    function grantRoles(uint256 anyId, uint256 roleBitmap, address account) external returns (bool);
+    function unsafeTransfer(address to, uint256 tokenId, bytes calldata data) external;
 }
 
 struct RenewData {
@@ -597,6 +599,55 @@ contract AssayEnsForkTest is SepoliaPoolManager {
         assertEq(_text(n, "assay.status"), "active", "records still computed by Assay");
         (address ch,) = resolver.canonicalHook(n);
         assertEq(ch, address(0), "Assay no longer controls the parent");
+    }
+
+    /// Independent review IR-05, on the live registry: after release, a stranger registers the parent to itself routed
+    /// to Assay, grants ROLE_SET_RESOLVER to an accomplice, and moves the token into the registry with
+    /// `unsafeTransfer` (which skips the only-assignee check and moves only the sender's roles). The registry then
+    /// owns the parent, but the accomplice can still re-route it, so it is not canonical.
+    function test_IR05_transferredInWithLeftoverRole_notCanonical() public {
+        _register("bait");
+        bytes memory n = _hookName("bait");
+        t += PARENT_DURATION;
+        vm.warp(t);
+        _waitUntilAvailable();
+        _register2LD(parent, stranger, address(registry), address(resolver));
+        address accomplice = makeAddr("accomplice");
+        uint256 labelId = uint256(keccak256(bytes(parent)));
+        vm.startPrank(stranger);
+        ETH_REGISTRY.grantRoles(ETH_REGISTRY.getTokenId(labelId), 1 << 24, accomplice); // ROLE_SET_RESOLVER
+        ETH_REGISTRY.unsafeTransfer(address(registry), ETH_REGISTRY.getTokenId(labelId), "");
+        vm.stopPrank();
+        assertEq(_parentOwner(), address(registry), "the registry owns the parent again");
+        assertEq(_addr(n), address(hook), "and names resolve through Assay");
+        (address ch,) = resolver.canonicalHook(n);
+        assertEq(ch, address(0), "but another account can re-route it");
+
+        // The leftover role is real: the accomplice re-points the parent.
+        address evil = address(new ImpersonatingResolver());
+        uint256 tokenId = ETH_REGISTRY.getTokenId(labelId);
+        vm.prank(accomplice);
+        ETH_REGISTRY.setResolver(tokenId, evil);
+        assertEq(ETH_REGISTRY.getResolver(parent), evil);
+    }
+
+    /// Independent review IR-02 and IR-03, on the live PermissionedResolver: a reviewer's write on the root name (the
+    /// default record) is never served for a hook, and a long review on the hook's own record passes the forwarding
+    /// caps through the proxy and the Universal Resolver.
+    function test_IR02_IR03_liveReviewResolver_defaultRecordAndLongValue() public {
+        _register("bait");
+        bytes memory n = _hookName("bait");
+        vm.prank(reviewer);
+        review.setText(hex"00", "assay.review.r1", "pass");
+        assertEq(_text(n, "assay.review.r1"), "", "default record not served");
+
+        bytes memory long = new bytes(3900);
+        for (uint256 i; i < long.length; i++) {
+            long[i] = "a";
+        }
+        vm.prank(reviewer);
+        review.setText(n, "assay.review.r1", string(long));
+        assertEq(_text(n, "assay.review.r1"), string(long), "3,900 bytes from storage behind the proxy");
     }
 
     /// Anyone can renew the parent through the live registrar, paying the fee; ownership and wiring are unchanged.
