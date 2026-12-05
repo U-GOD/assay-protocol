@@ -5,6 +5,9 @@ import { expect, test } from "@playwright/test";
 // Data source: static pages; no chain access. Screenshots go to screens/ (outside test-results, which Playwright empties on every run) for visual inspection.
 const routes = [
   { path: "/", name: "home" },
+  { path: "/protocol", name: "protocol" },
+  { path: "/how-it-works", name: "how" },
+  { path: "/security", name: "security" },
   { path: "/app", name: "app" },
   { path: "/docs", name: "docs" },
 ];
@@ -49,3 +52,32 @@ for (const route of routes) {
     }
   }
 }
+
+test("site menu collapses below 960 px and opens with the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: "Menu" });
+  const link = page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Security" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(link).toBeHidden();
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(link).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toBeFocused();
+});
+
+test("documentation menu starts closed on phones and open on desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/docs");
+  const intro = page.getByRole("navigation", { name: "Documentation" }).getByRole("link", { name: "Introduction" });
+  await expect(intro).toBeHidden();
+  await page.getByRole("button", { name: "Documentation menu" }).click();
+  await expect(intro).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Documentation menu" })).toBeHidden();
+  await expect(intro).toBeVisible();
+});
