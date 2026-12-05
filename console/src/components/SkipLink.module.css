@@ -1,2 +1,3 @@
 .skip { position: absolute; left: var(--s-4); top: -100px; z-index: 100; padding: var(--s-2) var(--s-4); background: var(--accent); color: var(--accent-ink); border-radius: var(--radius); font-weight: 500; text-decoration: none; }
-.skip:focus { top: var(--s-3); color: var(--accent-ink); }
+/* When focused it joins the page flow above the header, so it never covers another control (WCAG 2.5.8). */
+.skip:focus { position: relative; top: 0; left: 0; display: inline-block; margin: var(--s-2) var(--s-4); color: var(--accent-ink); }
