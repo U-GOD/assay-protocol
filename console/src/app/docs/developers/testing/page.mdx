@@ -1,0 +1,19 @@
+export const metadata = { title: "Testing" };
+
+# Testing
+
+## Contracts
+
+The Foundry suites cover unit behavior, integration (the full lifecycle), differential comparison of `CurveMeter` with the PoolManager, invariants, adversarial hooks (reverting, gas-burning, return-bomb, reentrant, partial-fill, custom-curve), and Sepolia fork checks. Each protocol invariant names the tests that cover it.
+
+## Console
+
+| Check | What it covers |
+| --- | --- |
+| `pnpm --filter console test` | Unit tests: formatting, search, documentation link check, navigation and file parity |
+| `pnpm --filter console e2e` | Every route at four widths and two themes: overflow, console errors, accessibility (WCAG 2.2 AA with axe), skip link, menus, search |
+| `pnpm --filter console report:js` | Per-page JavaScript budget |
+
+## Fixtures
+
+Fixture hooks live in `contracts/test/fixtures/hooks`. They are for tests and DevStack only.
