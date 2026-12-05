@@ -17,7 +17,8 @@ interface IURDeploy {
 /// @notice Runs the `Deploy` script's own phases against the live ENSv2 set and the deployed PoolManager, inside the
 ///         fork: nothing is broadcast to a network. Each test passes its own configuration and manifest path (the
 ///         process environment is shared by tests running in parallel); manifests go to `deployments/dry-run/`,
-///         which git ignores. Only `test_config_readFromEnvironment` touches the environment.
+///         which git ignores. Environment parsing is tested offline in
+///         `test/script/DeployConfig.t.sol`.
 /// @dev Needs SEPOLIA_RPC_URL; skipped otherwise. Block: SEPOLIA_FORK_BLOCK, default 12265490.
 contract DeployForkTest is Test {
     address internal constant UR = 0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe;
@@ -224,26 +225,6 @@ contract DeployForkTest is Test {
         c.reviewAdmin = multisig;
         vm.expectRevert(abi.encodeWithSelector(AssayDeployment.CheckFailed.selector, "review resolver root roles"));
         script.checkWith(c, file);
-    }
-
-    /// The only test that touches the process environment.
-    function test_config_readFromEnvironment() public {
-        vm.setEnv("DEPLOYER", vm.toString(deployer));
-        vm.setEnv("PARENT_LABEL", "assayenv");
-        vm.setEnv("PARENT_DURATION", "157680000");
-        vm.setEnv("PARENT_SECRET", vm.toString(bytes32(uint256(7))));
-        vm.setEnv("REVIEW_ADMIN", vm.toString(multisig));
-        vm.setEnv("REVIEWERS", string.concat(vm.toString(reviewer), ",", vm.toString(multisig)));
-        vm.setEnv("REVIEWER_IDS", "r1,audit-co");
-        AssayDeployment.Config memory c = script.config();
-        assertEq(c.deployer, deployer);
-        assertEq(c.parentLabel, "assayenv");
-        assertEq(c.parentDuration, 157_680_000);
-        assertEq(c.secret, bytes32(uint256(7)));
-        assertEq(c.minBond, 0.05 ether);
-        assertEq(c.reviewAdmin, multisig);
-        assertEq(c.reviewers.length, 2);
-        assertEq(c.reviewerIds[1], "audit-co");
     }
 
     function _node(bytes memory name) internal pure returns (bytes32) {
