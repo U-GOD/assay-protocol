@@ -1,0 +1,8 @@
+.callout { margin: var(--s-5) 0; padding: var(--s-1) 0 var(--s-1) var(--s-4); border-left: 3px solid; }
+.warn { border-color: var(--warn); }
+.warn .title { color: var(--warn); }
+.neutral { border-color: var(--rule-strong); }
+.neutral .title { color: var(--ink); }
+.title { font-weight: 600; font-size: var(--text-small); }
+.body { color: var(--ink-2); margin-top: var(--s-1); }
+.body p + p { margin-top: var(--s-2); }
