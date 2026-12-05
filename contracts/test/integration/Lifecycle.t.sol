@@ -562,7 +562,7 @@ contract LifecycleTest is SepoliaPoolManager {
         IAssayRouter.GuardedSwap memory p = _params(key, -1e18);
         p.recipient = recipient;
         p.reporter = agent;
-        vm.prank(trader); // a relayer or a front-runner resending the same calldata
+        vm.prank(trader); // a relayer sending a report that names someone else as reporter
         (IAssayRouter.Outcome o,,,) = router.swap(p);
         assertEq(uint8(o), uint8(IAssayRouter.Outcome.ViolationRecorded));
         assertEq(vault.bondOf(address(hook)).reporter, agent);
