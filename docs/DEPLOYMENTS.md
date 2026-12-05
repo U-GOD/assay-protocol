@@ -45,7 +45,8 @@ Facts verified about this set:
 - The live PermissionedResolver implementation exposes `initialize((address,uint256)[],bytes[])`, `grantSetterRoles(bytes,address)` and `setText(bytes,string,string)`. Roles granted through `grantSetterRoles` are scoped to one record key across every name on the resolver instance. It does not expose the `authorize*Roles` functions found on the `main` branch.
 - Registry navigation (`findParentRegistry`, `findCanonicalName`, `findRegistries`) is on `UniversalHelper`, not on the Universal Resolver.
 - Observed on a fork at block `12273310` (2026-12-05, `AssayEnsForkTest`): after a `.eth` name expires, `getSubregistry` returns zero and the Universal Resolver reverts for every name below it. The label became available again 28 days after expiry (not yet on day 27), at a total price (registration plus premium) of about 99.95 million MockUSDC for a 12-character label at that moment.
-- The public endpoint `https://ethereum-sepolia-rpc.publicnode.com` refuses state at the pinned fork block `12265490` (archive request, HTTP 403); tests at that block need an archive endpoint.
+- The public endpoint `https://ethereum-sepolia-rpc.publicnode.com` refuses state older than a few thousand blocks (archive request, HTTP 403): block `12265490` was refused on 2026-12-05, and so was `12273310` a few hours after it was current. Fork tests at the pinned block need an archive endpoint; otherwise run them at a current block (`SEPOLIA_FORK_BLOCK`).
+- `ETHRegistrar` renewal (contracts-v2 `0f10caf`, `AbstractETHRegistrar`): `renew((string label, uint64 duration, bytes32 referrer), address paymentToken)` and `renewBatch` are public; the caller pays. Live values read on 2026-12-05: `GRACE_PERIOD()` = 2,419,200 s (28 days), `MIN_RENEW_DURATION()` = 1 s, `MIN_REGISTER_DURATION()` = 2,419,200 s. Renewal by an unrelated account kept owner, subregistry and resolver on a fork (D-025).
 
 ## Uniswap v4 and related (Sepolia)
 
