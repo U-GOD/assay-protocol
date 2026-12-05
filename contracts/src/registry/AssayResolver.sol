@@ -7,12 +7,20 @@ import {IBondVault} from "../interfaces/IBondVault.sol";
 import {IENSv2Registry} from "../interfaces/IENSv2Registry.sol";
 import {AssayRegistry} from "./AssayRegistry.sol";
 
+/// @dev Token views of the live ENSv2 `.eth` PermissionedRegistry (contracts-v2 0f10caf), used only by the canonical
+///      check. Verified on a Sepolia fork (test/fork/AssayEns.fork.t.sol).
+interface IENSv2TokenRegistry {
+    function getTokenId(uint256 anyId) external view returns (uint256);
+    function ownerOf(uint256 tokenId) external view returns (address);
+}
+
 /// @title AssayResolver
 /// @notice ENSIP-10 extended resolver for the Assay parent name and every hook name `<label>.<parent>.eth`. Every
 ///         Assay record is computed from `AssayRegistry` and `BondVault` state at the moment it is read, so no record
 ///         can be stale and no address can write one (D-006, D-007, D-024).
 /// @dev Specification: docs/IMPLEMENTATION_PLAN.md section 5.5. Invariants I-12, I-13, I-18.
-///      There is no owner and no setter. The registry and the review resolver are fixed at construction (I-14).
+///      There is no owner and no setter. The registry, the ENS root and the review resolver are fixed at construction
+///      (I-14).
 ///      Calls to operator-chosen contracts (`recordsResolver`) and to the review resolver are static, gas-capped,
 ///      bounded in return size and validated; any failure yields an empty value.
 contract AssayResolver {
@@ -33,6 +41,9 @@ contract AssayResolver {
 
     /// @notice The registry whose state every record is computed from.
     AssayRegistry public immutable registry;
+    /// @notice The ENSv2 root registry used by the live Universal Resolver (docs/DEPLOYMENTS.md). `canonicalHook`
+    ///         checks that it still routes `eth` to the registry's `.eth` registry.
+    IENSv2Registry public immutable rootRegistry;
     /// @notice Shared review resolver (a PermissionedResolver proxy, section 5.6) serving `assay.review.<id>`. Zero
     ///         disables reviewer records.
     address public immutable reviewResolver;
@@ -46,9 +57,12 @@ contract AssayResolver {
     /// @notice The record type is not served (fail closed).
     error UnsupportedSelector(bytes4 selector);
 
-    constructor(AssayRegistry registry_, address reviewResolver_) {
-        if (address(registry_) == address(0)) revert IAssayRegistry.InvalidAddress();
+    constructor(AssayRegistry registry_, IENSv2Registry rootRegistry_, address reviewResolver_) {
+        if (address(registry_) == address(0) || address(rootRegistry_) == address(0)) {
+            revert IAssayRegistry.InvalidAddress();
+        }
         registry = registry_;
+        rootRegistry = rootRegistry_;
         reviewResolver = reviewResolver_;
     }
 
@@ -97,22 +111,52 @@ contract AssayResolver {
         revert UnsupportedSelector(selector);
     }
 
-    /// @notice On-chain canonical check (D-024): the hook bound to `name`, only if `name` is exactly
-    ///         `<label>.<parent>.eth`, the label is bound in the registry, the registry names this resolver, and the
-    ///         live `.eth` registry currently routes the parent label to this registry and this resolver. Returns zero
-    ///         and `Status.None` otherwise, including when the parent name has expired or been taken by someone else.
+    /// @notice On-chain canonical check (D-024, D-025): the hook bound to `name`, only if `name` is exactly
+    ///         `<label>.<parent>.eth`, the label is bound in the registry, the registry names this resolver, the root
+    ///         registry still routes `eth` to the registry's `.eth` registry, that registry routes the parent label to
+    ///         this registry and this resolver, and the registry still owns the parent token. Returns zero and
+    ///         `Status.None` otherwise, including when the parent name has expired, is owned by anyone else (even if
+    ///         routed to Assay), or a call to an ENS registry reverts.
     /// @dev Reverts `InvalidName` for a malformed name. Anyone may call it.
     function canonicalHook(bytes calldata name) external view returns (address hook, IAssayRegistry.Status status) {
         _namehash(name); // validates the encoding
         (address h, bool isParent) = _match(name);
         if (h == address(0) || isParent) return (address(0), IAssayRegistry.Status.None);
-        if (registry.resolver() != address(this)) return (address(0), IAssayRegistry.Status.None);
-        IENSv2Registry eth = IENSv2Registry(registry.ethRegistry());
-        string memory parent = registry.parentLabel();
-        if (eth.getSubregistry(parent) != address(registry) || eth.getResolver(parent) != address(this)) {
+        if (registry.resolver() != address(this) || !_controlsParent()) {
             return (address(0), IAssayRegistry.Status.None);
         }
         return (h, registry.statusOf(h));
+    }
+
+    /// @dev True only while the live ENS tree routes `<parent>.eth` to this registry and resolver and the registry
+    ///      owns the parent token (review findings R-01, R-02). Any revert from an ENS registry counts as false.
+    function _controlsParent() internal view returns (bool) {
+        address eth = registry.ethRegistry();
+        string memory parent = registry.parentLabel();
+        try rootRegistry.getSubregistry("eth") returns (address a) {
+            if (a != eth) return false;
+        } catch {
+            return false;
+        }
+        try IENSv2Registry(eth).getSubregistry(parent) returns (address a) {
+            if (a != address(registry)) return false;
+        } catch {
+            return false;
+        }
+        try IENSv2Registry(eth).getResolver(parent) returns (address a) {
+            if (a != address(this)) return false;
+        } catch {
+            return false;
+        }
+        try IENSv2TokenRegistry(eth).getTokenId(uint256(keccak256(bytes(parent)))) returns (uint256 tokenId) {
+            try IENSv2TokenRegistry(eth).ownerOf(tokenId) returns (address owner) {
+                return owner == address(registry);
+            } catch {
+                return false;
+            }
+        } catch {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------
