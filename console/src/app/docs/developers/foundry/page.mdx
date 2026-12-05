@@ -1,0 +1,17 @@
+export const metadata = { title: "Foundry workflows" };
+
+# Foundry workflows
+
+Run from `contracts/`. Settings live in `foundry.toml`.
+
+| Task | Command |
+| --- | --- |
+| Build | `forge build` |
+| All tests | `forge test` |
+| One suite | `forge test --match-path test/integration/Lifecycle.t.sol` |
+| DevStack check | `forge test --match-path test/integration/DevStack.t.sol` |
+| Gas report | `forge test --gas-report` |
+| Long fuzz and invariant campaigns | `FOUNDRY_PROFILE=deep forge test --mt test_campaign` |
+| ABI of a contract | `forge inspect AssayRouter abi` |
+
+Some suites use the recorded, hash-verified Sepolia PoolManager bytecode, or a live Sepolia fork when `SEPOLIA_RPC_URL` is set; each suite's header comment says which. Keep RPC URLs out of the repository.
