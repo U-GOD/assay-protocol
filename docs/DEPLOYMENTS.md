@@ -79,3 +79,53 @@ These appear in the ENS documentation and in `contracts/deployments/sepolia` on 
 None. No Assay contract has been deployed to any live network. Deployment requires the maintainer's approval (see `docs/IMPLEMENTATION_PLAN.md`, milestone M4.4).
 
 The deployment procedure is `contracts/script/Deploy.s.sol` (M4.1; usage in its contract notice and the plan). Its preflight requires the runtime code hashes recorded above for the PoolManager, RootRegistry, ETHRegistry, ETHRegistrar, MockUSDC, UniversalHelper and the PermissionedResolver implementation; a changed hash stops the deployment. A deployment writes `contracts/deployments/sepolia.json` (deployer, first nonce, every address, ENS commitment, parent token id and expiry); after a live deployment its addresses and code hashes are copied here.
+
+### Configuration
+
+Connection settings and deployment parameters come from the environment; signing does not.
+
+1. Copy the template and fill in the required values (`.env` is ignored by git; never commit it):
+
+   ```
+   cp .env.example .env
+   ```
+
+   | Key | Required | Purpose |
+   |---|---|---|
+   | `SEPOLIA_RPC_URL` | yes | RPC endpoint for every command below and for the fork tests. Treat it as a secret if it embeds an API key. |
+   | `DEPLOYER` | yes | Address of the signing account (an address, not a key). |
+   | `PARENT_LABEL` | yes | Parent `.eth` label (Q-005). |
+   | `PARENT_DURATION` | yes | Parent registration length in seconds, at least 2,419,200 (D-025). |
+   | `PARENT_SECRET` | yes | 32 random bytes for the ENS commitment: `echo 0x$(openssl rand -hex 32)`. Private until the registration is mined; not written to the manifest. |
+   | `REVIEW_ADMIN` | yes | Review resolver administrator after setup, or the zero address to renounce (Q-006). |
+   | `MIN_BOND` | no | Minimum bond in wei; default 0.05 ether. |
+   | `REVIEWERS`, `REVIEWER_IDS` | no | Initial reviewers, comma-separated, same length; default none. |
+   | `DEPLOYMENT_FILE` | no | Manifest path relative to `contracts/`; default `deployments/sepolia.json`. |
+   | `SEPOLIA_FORK_BLOCK` | no | Tests only: fork block for the fork suites. |
+
+   Every placeholder in the template is invalid on purpose, so a required value left unfilled stops the script before anything is signed. There is no Etherscan key: no script verifies contracts.
+
+2. Signing is separate. Use a Foundry encrypted keystore (recommended) or a hardware wallet, never a private key in `.env` or on the command line:
+
+   ```
+   cast wallet import assay-deployer --interactive
+   cast wallet address --account assay-deployer   # must equal DEPLOYER
+   ```
+
+3. Load `.env` into the shell. Forge, run from `contracts/`, does not read the repository-root `.env` by itself, and the shell needs the values for `$SEPOLIA_RPC_URL` and `$DEPLOYER`:
+
+   ```
+   cd contracts
+   set -a; source ../.env; set +a
+   ```
+
+4. Validate without signing or broadcasting:
+
+   ```
+   forge script script/Deploy.s.sol --tc Deploy --sig "config()"
+   forge script script/Deploy.s.sol --tc Deploy --sig "preflight()" --rpc-url $SEPOLIA_RPC_URL
+   ```
+
+   `config()` parses the environment only. `preflight()` also checks the chain, every pinned code hash, ENS routing, the label's availability and the duration, and prints the planned addresses and the registration price; it writes nothing. A missing, malformed or placeholder value fails with the variable's name.
+
+5. The deployment phases are in the `Deploy` contract notice (`commit()`, then `deployAndRegister()` 60 s to 1 day later, then `check()`), each with `--account assay-deployer --sender $DEPLOYER`. Without `--broadcast` they are simulations; note that a simulated `commit()` also writes the manifest, so point `DEPLOYMENT_FILE` at `deployments/dry-run/` when simulating. Broadcasting is the live deployment (M4.4) and needs the maintainer's approval.
