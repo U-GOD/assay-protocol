@@ -35,16 +35,16 @@ No `/app/settings`: theme and network live in the application bar.
 
 ## 3. Documentation (`console/src/app/docs`)
 
-Layout: documentation header (product switch, search), left sidebar, article, right table of contents, previous and next links. Each page states its status when it describes something planned.
+Layout: documentation header (product switch, search), left sidebar, article, right table of contents, previous and next links. Each page states its status when it describes something planned, and labels local DevStack data, example values and the absence of live data. The sidebar order is defined once in `console/src/app/docs/nav.ts`; a unit test checks that it matches the pages one to one. Search reads `/docs/search-index.json`, which is built from the MDX sources.
 
-| Section | Pages (slug under `/docs`) |
+| Section | Pages (slug under `/docs`; `developers/devstack` replaces the planned `developers/anvil`) |
 |---|---|
-| Getting started | `introduction`, `concepts`, `quickstart`, `networks`, `requirements`, `limitations` |
+| Getting started | introduction (served at `/docs` itself), `concepts`, `quickstart`, `networks`, `requirements`, `limitations` |
 | Protocol concepts | `concepts/hook-identity`, `concepts/ens`, `concepts/hallmarks`, `concepts/envelope`, `concepts/bonds`, `concepts/baseline`, `concepts/measurement`, `concepts/violations`, `concepts/suspension`, `concepts/reviews` |
 | Architecture | `architecture/overview`, `architecture/contracts`, `architecture/router`, `architecture/curvemeter`, `architecture/registry`, `architecture/bondvault`, `architecture/resolver`, `architecture/ens`, `architecture/lifecycle`, `architecture/failures`, `architecture/trust` |
 | Hook operator guide | `operators/prepare`, `operators/register`, `operators/hallmark`, `operators/bond`, `operators/supported-paths`, `operators/monitor`, `operators/violations` |
 | User guide | `users/wallet`, `users/discover`, `users/assurance`, `users/swap`, `users/results`, `users/failures` |
-| Developers | `developers/install`, `developers/repository`, `developers/local`, `developers/foundry`, `developers/sdk` (marked planned until `sdk/` is released), `developers/interfaces`, `developers/events`, `developers/errors`, `developers/examples`, `developers/testing`, `developers/anvil` |
+| Developers | `developers/install`, `developers/repository`, `developers/local`, `developers/devstack`, `developers/foundry`, `developers/sdk` (marked planned until `sdk/` is released), `developers/interfaces`, `developers/events`, `developers/errors`, `developers/examples`, `developers/testing` |
 | Security | `security/threat-model`, `security/assumptions`, `security/measurement`, `security/tokens`, `security/failures`, `security/limitations` |
 | Reference | `reference/addresses` (only deployed networks; none public yet), `reference/abis`, `reference/sdk`, `reference/events`, `reference/errors`, `reference/parameters`, `reference/glossary` |
 
