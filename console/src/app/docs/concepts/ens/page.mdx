@@ -1,0 +1,36 @@
+export const metadata = { title: "ENS names" };
+
+# ENS names
+
+Every registered hook gets a name such as `steady.assay.eth`, with records computed from contract state.
+
+## How names work
+
+- `AssayRegistry` owns the parent name (for example `assay.eth`) and acts as its ENSv2 subregistry. No externally owned account can repoint it.
+- Each label resolves to `AssayResolver` in every status. Suspended and revoked hooks are shown by their status record, never by a missing resolver.
+- `AssayResolver` computes the `assay.*` records from the registry and vault when they are read. Nobody can write them.
+
+## Records
+
+| Key | Value |
+| --- | --- |
+| `assay.status` | `registered`, `active`, `suspended` or `revoked` |
+| `assay.hallmark` | `v1;maxLpFeePips=3000;maxExtraBps0to1=30;maxExtraBps1to0=30` (format), only while Active |
+| `assay.pending` | a queued loosening with `;eta=` (unix time), only while Active |
+| `assay.guardable` | `true` exactly when the router would accept the hook now |
+| `assay.bond` | the bond in wei while it counts, else `0` |
+| `assay.hook`, `assay.operator`, `assay.codehash`, `assay.strikes`, `assay.revocation` | identity and history |
+
+The full list is in [AssayResolver](/docs/architecture/resolver).
+
+## The canonical check
+
+A name only means something if the ENS root still routes the parent to Assay. `AssayResolver.canonicalHook(name)` returns the hook and its status only for an exact, bound hook name while the routing is intact; otherwise it returns zero. Clients should call it and decide on `assay.guardable`, not on `assay.status` alone.
+
+## ENS does not affect funds
+
+Guarded swaps, bonds and slashing read the registry directly and never depend on ENS. If the parent name lapsed, names would stop resolving, but the guarantee and bonds would be unaffected.
+
+## Local stack
+
+In DevStack, ENS is replaced by local stand-ins (`EthRegistryStub`, `ReviewResolverStub`). Names and records there are not ENSv2.
