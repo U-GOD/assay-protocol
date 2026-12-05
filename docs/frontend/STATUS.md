@@ -13,8 +13,8 @@ Single source of truth for frontend progress. Protocol status stays in `docs/STA
 | F3 Public site | DONE (Claude Code, 2026-12-05) | Budget criterion replaced by maintainer decision; see F3 evidence |
 | F4 Documentation | DONE (Claude Code, 2026-12-05) | 64 pages, search, previous and next links, link check; see F4 evidence |
 | F5 Application read paths | DONE (Claude Code, 2026-12-05) | Against the fixture adapter; SDK integration is F7. See F5 evidence |
-| F6 Guarded swap | DONE against fixtures (Claude Code, 2026-12-05); production path BLOCKED on M4.2 | The screen, wallet layer and state machine are complete against the boundary. Not production-ready: no SDK exists, so nothing can simulate, build or decode a real guarded swap. See F6 evidence and "SDK capabilities F6 needs" |
-| F7 SDK integration | BLOCKED on M4.2 (Cursor) | |
+| F6 Guarded swap | DONE against fixtures (Claude Code, 2026-12-05); production path needs F7 | The screen, wallet layer and state machine are complete against the boundary. Not production-ready until F7 connects it to the SDK (M4.2 TESTED since 2026-12-05). See F6 evidence and "SDK capabilities F6 needs" |
+| F7 SDK integration | READY TO START for the swap and read paths (M4.2 TESTED, Claude Code, 2026-12-05) | First step: move `console/src/protocol/boundary.ts` to boundary version 2 (`SDK_BOUNDARY.md` section 5) and write `sdk-adapter.ts`. Reviews, ENS names and operator actions are still unavailable from the SDK |
 | F8 Validation | NOT STARTED | |
 | F9 Operator screens | NOT STARTED | |
 
@@ -124,28 +124,31 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 | JavaScript | `report:js`, both builds: shared 170.8 KB; `/app/swap` 28.6 KB page-specific (199.4 KB total), within 30 KB; other application pages 18.6 to 20.9 KB. The wallet libraries are on-demand chunks, loaded only when the trader connects or a connection is remembered: 57.0 KB (wagmi and the injected connector) and 31.0 KB (viem hashing), plus smaller chunks; the default build has 6 on-demand chunks, 112.0 KB in all, and the F5 fixture chunk is no longer among them. A connected swap page therefore loads up to about 140 KB beyond the shared baseline (28.6 KB plus up to 112 KB). This is reported, not hidden; reducing it means a smaller wallet layer than wagmi, a decision for the maintainer |
 | Visual inspection | 1440 px through a recorded violation, 390 and 320 px after a simulation. Fixed: the swap page was 129 KB page-specific with wagmi loaded eagerly (now on demand); the pool select truncated its label (now on its own row); duplicate pool labels (fee added); the generic injected connector appeared even with no wallet (now listed only when no wallet announces itself and `window.ethereum` exists) |
 
-## SDK capabilities F6 needs (none exist yet; M4.2 is NOT STARTED)
+## SDK capabilities F6 needs (provided by M4.2 since 2026-12-05)
 
-Each is a method of the existing boundary. Until the SDK provides it, the swap screen cannot run outside fixture mode, and the `sdk` mode shows the unavailable state.
+Each is a method of the boundary. The SDK in `sdk/` provides all of them, tested against the repository contracts on local Anvil (`docs/STATUS.md`, M4.2). The console does not use them until F7; until then the `sdk` mode still shows the unavailable state.
 
 | Boundary method | What F6 needs from it | State |
 |---|---|---|
-| `getNetwork` | Chain id, name, router address from the deployment manifest (local Anvil: `contracts/deployments/local.json`) | Missing |
-| `listHooks`, `listPools` | Registered hooks with `guardable` and the active hallmark; pools with currencies, fee and `supported` | Missing (F5 gap list applies) |
-| `getTokenState` | Balance and allowance of the input token for the router | Missing |
-| `previewSwap` | Simulation of `AssayRouter.swap` (`eth_simulateV1`, reading `GuardedSwapExecuted.baselineAmount` and violation events), plain `eth_call` fallback with `baselineAvailable: false`; `needsApproval` with the exact amount | Missing. Whether local Anvil and the target RPCs support `eth_simulateV1` is unverified |
-| `buildApproval` | ERC-20 `approve(router, amount)` | Missing |
-| `buildSwap` | `GuardedSwap` encoding: pool key from the pool id, sign of `amountSpecified`, price limit, `limitAmount`, deadline, reporter | Missing |
-| `decodeSwapReceipt` | Outcome from `GuardedSwapExecuted`, `ViolationRecorded` with `ViolationDetected`, `ViolationRecordingFailed`, or a reverted status | Missing |
-| `decodeError` | Router, registry, vault and CurveMeter errors to `Refusal` and `NonConformity`; wallet rejection (EIP-1193 4001); RPC errors with `retryable` | Missing |
+| `getNetwork` | Chain id, name, router address from the deployment manifest (local Anvil: `contracts/deployments/local.json`) | Provided |
+| `listHooks`, `listPools` | Registered hooks with `guardable` and the active hallmark; pools with currencies, fee and `supported` | Provided |
+| `getTokenState` | Balance and allowance of the input token for the router | Provided |
+| `previewSwap` | Simulation of `AssayRouter.swap` (`eth_simulateV1`, reading `GuardedSwapExecuted.baselineAmount` and violation events), plain `eth_call` fallback with `baselineAvailable: false`; `needsApproval` with the exact amount | Provided. Uses `eth_simulateV1` (approval and swap in one simulated block); no `eth_call` fallback, so `baselineAvailable` is always true. Anvil 1.9.0 supports it; the Sepolia RPC is unverified |
+| `buildApproval` | ERC-20 `approve(router, amount)` | Provided |
+| `buildSwap` | `GuardedSwap` encoding: pool key from the pool id, sign of `amountSpecified`, price limit, `limitAmount`, deadline, reporter | Provided |
+| `decodeSwapReceipt` | Outcome from `GuardedSwapExecuted`, `ViolationRecorded` with `ViolationDetected`, `ViolationRecordingFailed`, or a reverted status | Provided |
+| `decodeError` | Router, registry, vault and CurveMeter errors to `Refusal` and `NonConformity`; wallet rejection (EIP-1193 4001); RPC errors with `retryable` | Provided |
 
-Boundary questions found in F6 (the boundary is unchanged):
+Boundary questions found in F6, answered in `SDK_BOUNDARY.md` section 6 (Q1 to Q4):
 - `buildApproval(token, amount)` has no account and no spender. The console assumes the spender is the router and the sender is the connected account.
 - `HookNotGuardable` is one router error, but `Refusal` splits it into `hook-not-active`, `code-hash-mismatch` and `not-bonded`. The SDK needs registry and vault reads to choose; if it cannot, the boundary needs a combined reason.
 - `previewSwap` can report a failure either by resolving with `predicted.kind: "failed"` or by rejecting. The console handles both; the boundary should say which means what (proposal: resolve for protocol outcomes, reject for RPC failures).
 - `previewSwap` gives no expiry. The console treats a preview as stale after 60 seconds by the client clock.
 
-## Boundary gaps for M4.2 (to coordinate with Cursor; the boundary is unchanged)
+## Boundary gaps for M4.2
+
+Answered in `SDK_BOUNDARY.md` section 6: no deployment is a `deployment` error from every method; event scans are complete or rejected (no partial result); reviews are not implemented (`listReviews` is a proposal only). The last two points below are unchanged.
+
 
 - No signal for "no deployment on this network" (`ROUTES.md` lists it as a state). Proposal: `getNetwork()` resolves with a `deployed: false` network, or a typed error.
 - No signal that `listEvents` returned a partial range (rate limit mid-scan). Proposal: return `{ events, complete, toBlock }`.
@@ -165,13 +168,19 @@ Boundary questions found in F6 (the boundary is unchanged):
 - The end-to-end suite needs both builds: `pnpm build && pnpm build:fixture` before `pnpm e2e`.
 
 - The prototype renders found four fixes, applied in the tokens: faint grey is not used for text; control borders get a token; dark code blocks get a border; the network indicator is neutral.
-- `eth_simulateV1` availability is to be checked in F7, with the SDK (`ARCHITECTURE.md` section 9). F6 could not check it without the SDK's call encoding.
+- `eth_simulateV1`: supported by local Anvil 1.9.0 and used by the SDK (M4.2). Support on the Sepolia RPC is unverified; without it `previewSwap` rejects with `deployment`, `unsupported-rpc`.
 - Fixture approvals take effect when built, before the wallet signs, because the fixture cannot see the chain; a rejected fixture approval still leaves the fixture allowance set until reload. The SDK path reads real allowances.
 - The swap spec needs Foundry's `anvil` on the path (a repository requirement) and port 8545 free or held by a local Anvil.
 - The swap screen shows the balance of the input token only; balances of the output token are not shown.
 - The hero numbers are measured DevStack values, labeled as a local Anvil run. No invented example values remain on the site.
 
 ## Handoff
+
+### 2026-12-05, Claude Code (M4.2 SDK, from the frontend side)
+
+- **SDK**: `sdk/` implements boundary version 2, tested against the repository contracts on local Anvil. Details, commands and results in `docs/STATUS.md` (M4.2 handoff).
+- **Boundary**: version 2 adds three error kinds, `SwapPreview.stateHash`, `isPreviewCurrent`, and changes `decodeSwapReceipt` to `(receipt with blockNumber, request) => Promise<SwapOutcome>`. `console/` was not changed; `boundary.ts` is still version 1.
+- **Next**: F7. Move `boundary.ts` to version 2, update the fixture adapter to match (including `stateHash` and `isPreviewCurrent`), write `sdk-adapter.ts`, and check `isPreviewCurrent` before sending, keeping 60 seconds as the UX ceiling. `buildSwap` is synchronous and needs the pool key, which the SDK caches from `listPools` or `previewSwap`; call one of them first (the swap screen already previews before building).
 
 ### 2026-12-05, Claude Code (F6 done against fixtures)
 
