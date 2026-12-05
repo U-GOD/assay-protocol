@@ -9,6 +9,7 @@ import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
 import {IENSv2Registry} from "../../src/interfaces/IENSv2Registry.sol";
 import {HookStubDeployer} from "../utils/HookStubDeployer.sol";
 import {
+    ReviewResolverStub,
     ExtendedRecordsResolver,
     PlainTextResolver,
     RevertingRecordsResolver,
@@ -38,7 +39,7 @@ contract AssayResolverTest is HookStubDeployer {
     AssayResolver internal resolver;
     EthRegistryStub internal eth;
     EthRegistryStub internal root;
-    ExtendedRecordsResolver internal review;
+    ReviewResolverStub internal review;
 
     address internal router = makeAddr("router");
     address internal operator = makeAddr("operator");
@@ -53,7 +54,7 @@ contract AssayResolverTest is HookStubDeployer {
         root.set("eth", address(eth), address(0));
         registry = new AssayRegistry(address(eth));
         vault = new BondVault(registry, 0.05 ether);
-        review = new ExtendedRecordsResolver();
+        review = new ReviewResolverStub();
         resolver = new AssayResolver(registry, IENSv2Registry(address(root)), address(review));
         registry.initialize("assay", address(resolver), router, address(vault));
         eth.set("assay", address(registry), address(resolver));
@@ -481,6 +482,9 @@ contract AssayResolverTest is HookStubDeployer {
         vm.prank(operator);
         registry.setRecordsResolver(hook, rr);
         bytes memory n = _name("bait");
+        // IR-02: no record of its own in the review resolver, so its default record is never served.
+        assertEq(_text(n, "assay.review.r1"), "", "no own record");
+        review.setRecordId(_node(n), 1);
         assertEq(_text(n, "assay.review.r1"), "op:assay.review.r1", "served by the review resolver");
         assertEq(_text(n, "assay.review."), "", "empty reviewer id");
         // Unbound names are never forwarded anywhere.
@@ -509,7 +513,7 @@ contract AssayResolverTest is HookStubDeployer {
             registry.setRecordsResolver(hook, hostile[i]);
             uint256 g = gasleft();
             assertEq(_text(n, "agent-context"), "");
-            assertLt(g - gasleft(), 600_000, "two capped forwards plus overhead");
+            assertLt(g - gasleft(), 2 * resolver.FORWARD_GAS() + 100_000, "two capped forwards plus overhead");
             // Protocol records are unaffected by a hostile records resolver.
             assertEq(_text(n, "assay.status"), "active");
             assertEq(_text(n, "assay.hallmark"), "v1;maxLpFeePips=3000;maxExtraBps0to1=10;maxExtraBps1to0=20");
@@ -654,6 +658,17 @@ contract AssayResolverTest is HookStubDeployer {
         (address h,) = resolver.canonicalHook(n);
         assertEq(h, address(0));
         root.set("eth", address(eth), address(0));
+        (h,) = resolver.canonicalHook(n);
+        assertEq(h, hook);
+    }
+
+    /// Independent review IR-05: owning the parent is not enough if another account can still re-route it.
+    function test_canonicalHook_IR05_routingRolesHeldByAnother() public {
+        bytes memory n = _name("bait");
+        eth.setSharedRoles("assay", true);
+        (address h,) = resolver.canonicalHook(n);
+        assertEq(h, address(0), "another account holds a routing role on the parent");
+        eth.setSharedRoles("assay", false);
         (h,) = resolver.canonicalHook(n);
         assertEq(h, hook);
     }
