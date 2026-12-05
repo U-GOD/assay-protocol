@@ -23,7 +23,7 @@ Last updated: 2026-12-04 by Claude Code.
 | M2.3 | AssayRouter and G2 gate | Claude Code | TESTED | 2026-12-04 | G2 passed against `MockBondVault`; real vault in M2.5; DS-4 can start |
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
 | M2.5 | Core integration tests | Claude Code | TESTED | 2026-12-04 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3) |
-| M2.6 | Phase 2 security review | Claude Code | BLOCKED | 2026-12-04 | Remediation reviewed (`docs/reviews/M2.6-remediation-review.md`): F-01, F-03, F-04 resolved; F-05 mitigated; F-02 partial; new N-01 (High) needs a scope decision. Not REVIEWED |
+| M2.6 | Phase 2 security review | Claude Code | BLOCKED | 2026-12-05 | N-01 fixed by registration scope (D-023) and re-reviewed (`docs/reviews/M2.6-remediation-review.md` section 12): F-01, F-03, F-04, N-01 resolved; F-02 resolved; F-05 mitigated (N-02 documented). Awaits maintainer acceptance of the re-review. Not REVIEWED |
 | M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
 | M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
 | M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
@@ -45,7 +45,7 @@ Last updated: 2026-12-04 by Claude Code.
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
-| B6 | M2.6 remediation review finding N-01 (High): third-party liquidity frames honest custom-curve hooks in their own pools. Maintainer chose registration enforcement; permission analysis done (`docs/reviews/M2.6-N01-permission-analysis.md`), proposed boundary awaits approval of decisions A to C, then implementation and re-review | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | maintainer |
+| B6 | M2.6: N-01 resolved by D-023 and re-reviewed by the implementing agent; maintainer acceptance of `docs/reviews/M2.6-remediation-review.md` section 12 is required before M2.6 and M1.1 to M2.5 move to REVIEWED | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -74,6 +74,7 @@ Recorded results. Commands run from `contracts/`.
 | Date | Command | Result |
 |---|---|---|
 | 2026-12-04 | `forge build` | success (solc 0.8.26, via_ir) |
+| 2026-12-05 | `forge test` after N-01 registration scope (D-023) | 323 of 323, 19 suites (compiled in groups with `--skip`: a single full via_ir compile is killed for memory on this machine); deep: registration fuzz 10,000, capped afterSwap fuzz 5,000, F-01 fuzzes 5,000, router invariant 5,000, vault invariants 1,000 x 100 |
 | 2026-12-04 | `forge test` at `ce59c3c` plus remediation review tests | 311 of 311, 17 suites; deep: review fuzz (F-01 5,000, F-04 2,000, F-03 1,000), router invariant 5,000, vault invariants 1,000 x 100 |
 | 2026-12-04 | `forge test` after M2.6 remediation | 297 of 297, 15 suites; deep: router invariant 5,000 runs, vault invariants 1,000 x 100, F-01 fuzz 5,000 runs; 10 mutations each caught (review section 10) |
 | 2026-12-04 | `forge test` (default profile) | 46 passed, 0 failed: CurveMeterBoundsTest 11, CurveMeterDifferentialTest 35 (64 fuzz runs, 20 campaign batches of 25 cases, 3 negative controls, 11 deterministic cases) |
@@ -236,3 +237,11 @@ Template:
 - Result: `BEFORE_SWAP_RETURNS_DELTA_FLAG` (bit 3) is necessary and sufficient for the N-01 mechanism, and address bits are immutable. Proposal: `AssayRegistry.register` rejects bits 3, 1 and 0 with `UnsupportedHookPermissions`; `AFTER_SWAP_RETURNS_DELTA` and `BEFORE_SWAP` stay allowed (decisions A to C in the analysis).
 - Files changed: `docs/reviews/M2.6-N01-permission-analysis.md` (new), this file. No production contract changed.
 - Blocked on: maintainer confirmation of decisions A to C. M2.6 stays BLOCKED. No naming migration, deployment or M3 work.
+
+### 2026-12-05, Claude Code (ninth entry: N-01 implementation and re-review)
+- Maintainer approved decisions A, B, C. Implemented D-023: `AssayRegistry.register` rejects hook addresses with v4 permission bits 3, 1 or 0 (`UnsupportedHookPermissions`), before any state is written. Router, vault and `CurveMeter` logic unchanged (one router comment corrected for N-02).
+- Tests: new `test/registry/AssayRegistryHookScope.t.sol`, `test/router/AssayRouterHookScope.t.sol`; helpers `test/utils/HookStubDeployer.sol` (stubs at explicit permission addresses) and `test/utils/ScopeFreeRegistryStub.sol` (test-only, keeps custom-curve router evidence). Registry, vault and invariant tests moved their stubs to controlled addresses; custom-curve tests converted. Full suite 323 of 323.
+- Docs: D-023, D-001 amendment superseded, D-011 and D-022 corrected, README, `docs/OPERATORS.md` (scope, outcomes, T-01, afterSwap cap, N-02), plan (check, I-17), review section 12, analysis outcome.
+- Commit-order note: between the registry commit and the custom-curve test commits that follow it, three custom-curve tests fail at runtime (they still expect registration to succeed); every commit compiles.
+- Environment: a full via_ir compile of all tests in one run is killed for memory (7 GB WSL); compile in groups with `forge build --skip` first.
+- Blocked on: maintainer acceptance of the re-review. Do not start M3, deployment or the naming migration.
