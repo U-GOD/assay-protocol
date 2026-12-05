@@ -66,6 +66,22 @@ importers:
         specifier: 5.1.1
         version: 5.1.1(@types/node@26.6.6)(vite@8.4.1(@types/node@26.6.6))
 
+  sdk:
+    dependencies:
+      viem:
+        specifier: 2.58.3
+        version: 2.58.3(typescript@6.0.3)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.1
+        version: 5.1.1(@types/node@26.6.6)(vite@8.4.1(@types/node@26.6.6))
+
 packages:
 
   '@adraffy/ens-normalize@1.11.1':
