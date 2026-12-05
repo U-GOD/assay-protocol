@@ -1,0 +1,20 @@
+export const metadata = { title: "Wallets" };
+
+# Wallets
+
+<Source kind="planned" />
+
+The application's swap screen (planned) connects to browser wallets through the standard wallet discovery protocol (EIP-6963). It sends transactions from your wallet; Assay never holds your keys.
+
+## What you will need
+
+- A browser wallet on the network where Assay is deployed. No public deployment exists yet.
+- For local testing, a wallet connected to Anvil (`http://127.0.0.1:8545`, chain id 31337) with one of Anvil's default accounts, which DevStack funds with demo tokens. Never use those keys anywhere else.
+
+## Approvals
+
+A guarded swap pulls the input token from your account, so you approve `AssayRouter` for the input token first. Approve only what you intend to swap.
+
+## Local resets
+
+After restarting Anvil, clear your wallet's activity data for that network, or it will sign with stale nonces.
