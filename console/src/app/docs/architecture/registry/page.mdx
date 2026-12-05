@@ -1,0 +1,34 @@
+export const metadata = { title: "AssayRegistry" };
+
+# AssayRegistry
+
+Records hooks, their operators, hallmarks and status, and owns the parent ENS name.
+
+## Operator functions
+
+| Function | Who | Effect |
+| --- | --- | --- |
+| `register(label, hook, hallmark, recordsResolver)` | a namer of the hook | Binds label and hook, pins the code hash, sets hallmark version 1, status Registered |
+| `activate(hook)` | operator | Registered to Active; requires a counting bond |
+| `proposeHallmark(hook, hallmark)` | operator | Tightening applies now; loosening is queued for two days |
+| `setRecordsResolver(hook, resolver)` | operator | Sets where non-`assay.` ENS keys are forwarded |
+| `reinstate(hook)` | operator | Suspended to Registered, two days after suspension |
+| `retire(hook)` | operator | Registered or Active to Revoked |
+
+`recordViolation` can only be called by the router.
+
+## Views
+
+`guardView(hook)`, `activeHallmark`, `pendingHallmark`, `record`, `statusOf`, `operatorOf`, `hookOfLabel(labelHash)`, `isNamer(account, namer)`.
+
+## Label rules
+
+1 to 63 characters, lowercase `a-z`, digits and `-`, not starting or ending with `-`. First come, first served; never reused.
+
+## Permission check
+
+`register` rejects any hook address with permission bit 3, 1 or 0 set (`UnsupportedHookPermissions(rejectedFlags)`), before writing any state.
+
+## ENS role
+
+The registry implements the ENSv2 registry read interface (`getSubregistry`, `getResolver`, `getParent`) and is the subregistry of the parent `.eth` name, which it owns.
