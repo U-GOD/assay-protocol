@@ -1,0 +1,21 @@
+export const metadata = { title: "Reviews" };
+
+# Reviews
+
+Text statements by reviewers about a hook, published through ENS.
+
+## How reviews are stored
+
+Reviews live in a shared review resolver, an ENS `PermissionedResolver`. Each reviewer has an id (1 to 32 characters of `a-z`, `0-9` and `-`) and may set the record `assay.review.` followed by that id on hook names.
+
+`AssayResolver` forwards `assay.review.` keys only to the review resolver, and only when the name has its own record there.
+
+## What a review means
+
+- It is informational. No protocol logic reads it.
+- It is one reviewer's statement, not a certification.
+- It is attached to the name, not to the hook's code. Reviewers should include the hook address or code hash in the value, and clients should compare it with `assay.hook` and `assay.codehash`.
+
+## Status
+
+The review resolver setup script is implemented (`contracts/script/SetupReviewResolver.s.sol`). Nothing is deployed on a public network, so there are no reviews to read yet. In DevStack, reviews come from a local stand-in.
