@@ -68,3 +68,10 @@ Assay measures what your hook actually does in the swap it is given. Your hook i
 ## 7. Reporters
 
 Any trader whose guarded swap meets the violation conditions is a reporter. A report names the bounty recipient (`GuardedSwap.reporter`, or the caller if zero). The field is not authenticated: only a byte-for-byte replay of your transaction still pays you. Anyone who sees your report pending can send the same swap naming itself, at no token cost, and the first report recorded wins. Private transaction submission reduces exposure to the public mempool but does not guarantee the bounty: it depends on the relay, and someone else may find the same violation independently. A reporter that cannot receive ETH can claim to another address with `claimTo`; a reporter address that can call neither `claim` nor `claimTo` leaves its bounty locked in the vault.
+
+## 8. Your hook's name
+
+- Registration binds one label to one hook forever: `<label>.<parent>.eth` always resolves to that hook, in every status, and the label is never reused after revocation or retirement.
+- Every `assay.` record is computed from the registry and the vault when read. Nobody, including you, can set or override one.
+- You may set a records resolver (`setRecordsResolver`) for your own records, such as agent records. Only keys that do not start with `assay.` are forwarded to it. Each lookup gets 100,000 gas and at most 4,096 bytes of return data, and must return a valid string; otherwise the record reads as empty.
+- Clients are told to check the name with `AssayResolver.canonicalHook` and to act on `assay.guardable`. Keep your bond counting and your hook Active if you want guarded swaps.
