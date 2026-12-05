@@ -1,0 +1,20 @@
+export const metadata = { title: "Read a hook's assurance" };
+
+# Read a hook's assurance
+
+What the records tell you, and what they do not.
+
+## Check in this order
+
+1. **Identity**: the name resolves canonically (`canonicalHook`) and the address is the one you expect.
+2. **Guardable**: `assay.guardable` is `true`. Status `active` alone is not enough; the bond may be withdrawable or the code changed.
+3. **Hallmark**: `assay.hallmark` gives the limits; `assay.pending` shows a loosening that will apply at its `eta`.
+4. **History**: `assay.strikes`, and `ViolationRecorded` events.
+
+## What it does not tell you
+
+- Whether the hook behaves the same through other routers.
+- Whether the hook is safe in any broader sense.
+- Anything from reviews beyond one reviewer's statement.
+
+The guarantee applies only to the swap you send through `AssayRouter`.
