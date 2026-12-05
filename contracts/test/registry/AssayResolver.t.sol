@@ -6,6 +6,7 @@ import {AssayRegistry} from "../../src/registry/AssayRegistry.sol";
 import {AssayResolver} from "../../src/registry/AssayResolver.sol";
 import {BondVault} from "../../src/vault/BondVault.sol";
 import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
+import {IENSv2Registry} from "../../src/interfaces/IENSv2Registry.sol";
 import {HookStubDeployer} from "../utils/HookStubDeployer.sol";
 import {
     ExtendedRecordsResolver,
@@ -36,6 +37,7 @@ contract AssayResolverTest is HookStubDeployer {
     BondVault internal vault;
     AssayResolver internal resolver;
     EthRegistryStub internal eth;
+    EthRegistryStub internal root;
     ExtendedRecordsResolver internal review;
 
     address internal router = makeAddr("router");
@@ -47,12 +49,15 @@ contract AssayResolverTest is HookStubDeployer {
     function setUp() public {
         vm.warp(T0);
         eth = new EthRegistryStub();
+        root = new EthRegistryStub();
+        root.set("eth", address(eth), address(0));
         registry = new AssayRegistry(address(eth));
         vault = new BondVault(registry, 0.05 ether);
         review = new ExtendedRecordsResolver();
-        resolver = new AssayResolver(registry, address(review));
+        resolver = new AssayResolver(registry, IENSv2Registry(address(root)), address(review));
         registry.initialize("assay", address(resolver), router, address(vault));
         eth.set("assay", address(registry), address(resolver));
+        eth.setOwner("assay", address(registry));
         vm.deal(operator, 100 ether);
 
         hook = _ownableStub(operator, 0);
@@ -482,7 +487,7 @@ contract AssayResolverTest is HookStubDeployer {
         assertEq(_text(_name("nohook"), "assay.review.r1"), "");
         assertEq(_text(_name("nohook"), "agent-context"), "");
 
-        AssayResolver noReview = new AssayResolver(registry, address(0));
+        AssayResolver noReview = new AssayResolver(registry, IENSv2Registry(address(root)), address(0));
         bytes memory data = abi.encodeWithSelector(TEXT, _node(n), "assay.review.r1");
         assertEq(abi.decode(noReview.resolve(n, data), (string)), "");
     }
@@ -622,7 +627,7 @@ contract AssayResolverTest is HookStubDeployer {
 
     /// A second AssayResolver pointed at the real registry is not the wired one, so it never vouches.
     function test_canonicalHook_unwiredResolverInstance() public {
-        AssayResolver copy = new AssayResolver(registry, address(0));
+        AssayResolver copy = new AssayResolver(registry, IENSv2Registry(address(root)), address(0));
         (address h,) = copy.canonicalHook(_name("bait"));
         assertEq(h, address(0));
         // It does serve the same computed records: they are true statements about registry state.
@@ -631,9 +636,41 @@ contract AssayResolverTest is HookStubDeployer {
         assertEq(abi.decode(copy.resolve(n, data), (string)), "registered");
     }
 
+    /// Review finding R-01: routing to Assay is not enough; the registry must own the parent token.
+    function test_canonicalHook_R01_parentOwnedByAnother() public {
+        bytes memory n = _name("bait");
+        eth.setOwner("assay", stranger);
+        (address h,) = resolver.canonicalHook(n);
+        assertEq(h, address(0), "routed to Assay but owned by someone else");
+        eth.setOwner("assay", address(registry));
+        (h,) = resolver.canonicalHook(n);
+        assertEq(h, hook);
+    }
+
+    /// Review finding R-02: the root must still route `eth` to the `.eth` registry the Assay registry was built on.
+    function test_canonicalHook_R02_rootReroutesEth() public {
+        bytes memory n = _name("bait");
+        root.set("eth", makeAddr("newEthRegistry"), address(0));
+        (address h,) = resolver.canonicalHook(n);
+        assertEq(h, address(0));
+        root.set("eth", address(eth), address(0));
+        (h,) = resolver.canonicalHook(n);
+        assertEq(h, hook);
+    }
+
+    /// A reverting ENS registry makes the check fail closed instead of reverting.
+    function test_canonicalHook_ensRevert_failsClosed() public {
+        eth.setReverting(true);
+        (address h, IAssayRegistry.Status s) = resolver.canonicalHook(_name("bait"));
+        assertEq(h, address(0));
+        assertEq(uint8(s), uint8(IAssayRegistry.Status.None));
+    }
+
     function test_constructor_rejectsZeroRegistry() public {
         vm.expectRevert(IAssayRegistry.InvalidAddress.selector);
-        new AssayResolver(AssayRegistry(address(0)), address(0));
+        new AssayResolver(AssayRegistry(address(0)), IENSv2Registry(address(root)), address(0));
+        vm.expectRevert(IAssayRegistry.InvalidAddress.selector);
+        new AssayResolver(registry, IENSv2Registry(address(0)), address(0));
     }
 
     function test_hookScope_unaffected() public view {
