@@ -1,0 +1,13 @@
+export const metadata = { title: "Known limitations" };
+
+# Known limitations
+
+- No external audit. Six internal review documents, by agents from the same model family that wrote the code.
+- A `CurveMeter` defect would cause false violations. Main residual risk.
+- A hook can behave honestly toward `AssayRouter` and differently elsewhere. Not detected.
+- Operators of dynamic-fee hooks must cap fees in code.
+- Proxies and delegatecall hooks are not detected; the code-hash pin is the only identity control.
+- Bounties are first come, first served; reports can be front-run.
+- If the parent ENS name lapses, names stop resolving, and after grace another party could serve forged records that only canonical checks reject.
+- `CurveMeter` is BUSL-1.1 until 2027-06-15.
+- No disclosure policy yet. Nothing deployed on a public network.
