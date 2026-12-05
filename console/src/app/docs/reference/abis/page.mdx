@@ -1,0 +1,15 @@
+export const metadata = { title: "ABIs" };
+
+# ABIs
+
+ABIs come from the compiled contracts. From `contracts/`:
+
+```
+forge build
+forge inspect AssayRouter abi
+forge inspect AssayRegistry abi
+forge inspect BondVault abi
+forge inspect AssayResolver abi
+```
+
+Build artifacts are written to `contracts/out/<File>.sol/<Contract>.json` (not committed). The SDK will ship generated ABIs and addresses from one module; console code never copies them by hand.
