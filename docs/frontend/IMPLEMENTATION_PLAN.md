@@ -26,7 +26,7 @@ Pinned versions (chosen 2026-12-05, each released at least 14 days earlier):
 - @playwright/test 1.65.1;
 - @axe-core/playwright 4.14.0.
 
-wagmi and viem are added in F6, pinned the same way. minisearch was planned for search but is not used: F4 search is a small function over an index built from the MDX sources, which needs no dependency.
+@tanstack/react-query 5.108.2 was added in F5 as the read cache the architecture specifies (wagmi needs it as a peer dependency). wagmi and viem are added in F6, pinned the same way. minisearch was planned for search but is not used: F4 search is a small function over an index built from the MDX sources, which needs no dependency.
 
 ## 2. Working rules
 
@@ -36,7 +36,7 @@ wagmi and viem are added in F6, pinned the same way. minisearch was planned for 
 - Every chain-derived value shows its block. Every fixture-derived screen shows the fixture banner.
 - Copy follows `DESIGN_SYSTEM.md` section 8: no em dashes, no emoji, no claims beyond the contracts.
 - Update `docs/frontend/STATUS.md` at the end of each milestone, with commands and results.
-- JavaScript budget (maintainer decision of 2026-12-05, replacing the original 90 KB total): each page's own compressed JavaScript stays under 30 KB, beyond the shared Next.js and React framework baseline. `pnpm --filter console report:js` reports three figures (the shared framework baseline, each page's own JavaScript, and the total) and fails if a page exceeds the budget. Site and documentation content stays server-rendered; client JavaScript is added only for a clear functional need, and never reduced by hiding functionality or weakening checks.
+- JavaScript budget (maintainer decision of 2026-12-05, replacing the original 90 KB total): each page's own compressed JavaScript stays under 30 KB, beyond the shared Next.js and React framework baseline. `pnpm --filter console report:js` (or `report:js .next-fixture` for the fixture build) reports three figures (the shared framework baseline, each page's own JavaScript, and the total) and fails if a page exceeds the budget. Site and documentation content stays server-rendered; client JavaScript is added only for a clear functional need, and never reduced by hiding functionality or weakening checks.
 
 ## 3. Milestones
 
@@ -126,6 +126,7 @@ wagmi and viem are added in F6, pinned the same way. minisearch was planned for 
   - The fixture banner is visible on every fixture-backed screen.
   - Filters use real fields only.
   - Unit tests cover the formatting and the state selection.
+- **Status**: DONE (2026-12-05), against the fixture adapter. Evidence and the boundary gaps found are in `STATUS.md`.
 
 ### F6. Guarded swap workflow
 
