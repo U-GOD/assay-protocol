@@ -1,0 +1,27 @@
+export const metadata = { title: "Core concepts" };
+
+# Core concepts
+
+Six ideas carry the whole protocol. Each has its own page under Protocol concepts.
+
+| Concept | In one sentence |
+| --- | --- |
+| [Hook identity](/docs/concepts/hook-identity) | A hook is the contract at one address with one pinned code hash, registered once by an account allowed to name it. |
+| [Hallmark](/docs/concepts/hallmarks) | The operator's declaration: the highest LP fee and the largest extra cost per swap direction. |
+| [Baseline](/docs/concepts/baseline) | What the pool's own curve would deliver for this swap at the hallmark's maximum fee, computed exactly from pool state. |
+| [Envelope](/docs/concepts/envelope) | The bound derived from the baseline and the hallmark that the real result must respect. |
+| [Bond](/docs/concepts/bonds) | Native ETH the operator posts; frozen on a violation, partly paid to the reporter and the rest burned. |
+| [Violation](/docs/concepts/violations) | A clean, complete measurement past the bound. The only outcome that is recorded against a hook. |
+
+## How they fit together
+
+1. An operator [registers](/docs/operators/register) a hook and declares a hallmark.
+2. The operator [bonds and activates](/docs/operators/bond) it.
+3. A trader sends a guarded swap to `AssayRouter`. The router checks the hook is guardable, computes the baseline, runs the swap and compares the result with the envelope.
+4. The swap settles, or is undone with a violation recorded, or is refused with nothing recorded. See [Measurement](/docs/concepts/measurement).
+
+## Three outcomes that must not be confused
+
+- **Unsupported hook**: refused at registration and never guarded.
+- **Non-conforming swap**: a failure such as a revert, a partial fill or a meter limit. The swap does not happen and nothing is recorded.
+- **Violation**: a complete, clean measurement outside the envelope.
