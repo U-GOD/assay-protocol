@@ -13,7 +13,7 @@ Single source of truth for frontend progress. Protocol status stays in `docs/STA
 | F3 Public site | DONE (Claude Code, 2026-12-05) | Budget criterion replaced by maintainer decision; see F3 evidence |
 | F4 Documentation | DONE (Claude Code, 2026-12-05) | 64 pages, search, previous and next links, link check; see F4 evidence |
 | F5 Application read paths | DONE (Claude Code, 2026-12-05) | Against the fixture adapter; SDK integration is F7. See F5 evidence |
-| F6 Guarded swap | NOT STARTED | |
+| F6 Guarded swap | DONE against fixtures (Claude Code, 2026-12-05); production path BLOCKED on M4.2 | The screen, wallet layer and state machine are complete against the boundary. Not production-ready: no SDK exists, so nothing can simulate, build or decode a real guarded swap. See F6 evidence and "SDK capabilities F6 needs" |
 | F7 SDK integration | BLOCKED on M4.2 (Cursor) | |
 | F8 Validation | NOT STARTED | |
 | F9 Operator screens | NOT STARTED | |
@@ -106,6 +106,45 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 | JavaScript | `report:js` (both builds): shared 170.8 KB; application pages 17.4 to 19.7 KB page-specific; site 3.9 to 4.4 KB; docs 6.9 KB; all within 30 KB. Two on-demand chunks (10.4 KB, including the fixture adapter) are listed separately; the hook detail route is dynamic and not prerendered |
 | Visual inspection | Overview and hooks at 1440 and 390 px before the other screens, then all screens. Fixed: the application bar overflowed at 390 px (sections now take their own row on phones); hashes and labels wrapped mid-value; "1.0 ETH" style amounts; the fixture network was called a local chain; select labels included the selected option in their accessible name; at 320 px the focused skip link covered the wordmark (now in flow when focused), and the wordmark target is at least 24 px |
 
+## F6 evidence (2026-12-05)
+
+| Check | Result |
+|---|---|
+| SDK status | Checked at the start of F6: no `sdk/` directory locally or on `origin/main` (`314d65f`); `docs/STATUS.md` lists M4.2 to M4.5 as NOT STARTED (Cursor). F6 is built only against `src/protocol/boundary.ts` (unchanged). No competing SDK, no ABI, no encoding or decoding of protocol calls in the console |
+| Screen | `/app/swap`, six ruled stages: wallet (account, network, wallet name); pool, direction, exact input or output, amount, own limit, deadline, optional recipient and reporter, input-token balance; hook and hallmark; simulation; confirm and send (exact approval, explicit confirmation checkbox, then "Execute guarded swap"); status and outcome from the receipt. A scope panel lists what is checked and what is not supported. `?pool=` and `?hook=` preselect; supported pools on a hook page link here. Swap added to the application bar |
+| Gates | No adapter or `sdk` mode: the unavailable state, no wallet, nothing to sign. Non-local chain or no RPC endpoint (`src/config/networks.ts`): "Swaps are not available on this network" (public networks stay disabled). No guardable pool: explicit empty state. Read errors and loading as in F5 |
+| State machine | `src/features/swap/machine.ts`, pure: editing, simulating, simulation-failed, simulated (blocked, stale after 60 s, needs-approval, ready), approving (simulates again after inclusion), signing, pending, done, tx-error (approval or swap). Edits discard the simulation; edits and new simulations are ignored while a transaction is in flight; late simulation results are dropped. Form values live outside the machine and survive every error |
+| Wording | `src/features/swap/wording.ts`: every `Refusal` (12) and `NonConformity` (5) and every outcome kind, per `DESIGN_SYSTEM.md` section 4. Predictions are always titled "Simulation: would ...", and the text says a simulation is not a result. Refused and non-conforming swaps are worded as warnings and never as violations; wallet and RPC failures are neutral. A predicted violation is stated before signing (no tokens move, violation recorded, hook suspended, reporter named), and the confirmation checkbox repeats it |
+| Pre-checks | Before any simulation: unsupported pools (native ETH, static fee above the hallmark, hook not guardable) are refused with the reason and cannot be simulated; zero amount, malformed amounts, recipient and reporter, missing exact-output limit and deadline range are reported in the form. The console computes no bound, margin, guardability or outcome |
+| Wallet | wagmi 3.7.11 and viem 2.58.3, exact pins, both at least two weeks old (published 2026-11-03 and 2026-11-20). Injected connector with EIP-6963 discovery; no WalletConnect and no third-party wallet SDKs (optional peers, not installed). One chain: the deployment's. Connecting from another chain asks the wallet to switch; a later chain change shows "Wrong network" and blocks simulation and sending. No key or recovery phrase is ever requested. The wallet libraries load only on "Connect a browser wallet" or when wagmi remembers a connection (`wallet.ts`, `WalletBridge.tsx`) |
+| Fixture mode | Labeled throughout. `src/protocol/fixtures/previews.ts` holds prepared results for nine requests (computed offline; unit tests check D-003 and the hallmark in force); other amounts fail the simulation instead of inventing a result. Scenarios `recording-fails` and `call-only` added. The fixture network now has chain id 31337 so a wallet on local Anvil can connect; approvals and swaps are zero-value, no-data transactions to synthetic addresses on local Anvil, calling no contract; the outcome after inclusion is the prepared result, labeled "Fixture result, prepared in advance. Not measured on a chain." |
+| Fixture isolation | `next.config.ts` always defines `NEXT_PUBLIC_ASSAY_DATA` ("none" when unset), so the fixture branch in `loadProtocol` is constant false outside fixture builds and the adapter is not emitted. Before this change the default build carried the fixture adapter as an unrequested on-demand chunk (also true in F5); a foundation test now fails if any fixture code is in `.next/static/chunks` |
+| Unit tests | 77 of 77 (`tests/unit/swap.test.ts` adds 31: every machine transition, staleness, live-region sentences, wording for all refusals, non-conformities and outcomes, input parsing and formatting, fixture previews against D-003, fixture adapter swap methods) |
+| End to end | 157 of 157 across both builds in one full run (adds 20 in `tests/e2e/swap.spec.ts` and the default-build checks for `/app/swap` and fixture-free chunks). The swap spec uses a keyless EIP-6963 test wallet that forwards to local Anvil (Playwright starts `anvil`, or reuses one on port 8545). It covers: disconnected (wallet code not loaded until asked), no wallet found, connection rejected, connect from another chain, wrong network after connecting, executed (approve, confirm, send, receipt, block), predicted violation announced before signing then recorded, rejected signature keeping the form, failed transaction, refused by own limit, refused by the meter cap, not measured, unsupported pool, simulation failure, measured not recorded, no baseline (call-only), preselect from a hook page with exact output, empty and error data, axe WCAG 2.2 AA in five states, no overflow at 390 and 320 px. After the last layout change (pool field on its own row, balance line) the fixture build and the swap spec were rerun: 20 of 20 |
+| JavaScript | `report:js`, both builds: shared 170.8 KB; `/app/swap` 28.6 KB page-specific (199.4 KB total), within 30 KB; other application pages 18.6 to 20.9 KB. The wallet libraries are on-demand chunks, loaded only when the trader connects or a connection is remembered: 57.0 KB (wagmi and the injected connector) and 31.0 KB (viem hashing), plus smaller chunks; the default build has 6 on-demand chunks, 112.0 KB in all, and the F5 fixture chunk is no longer among them. A connected swap page therefore loads up to about 140 KB beyond the shared baseline (28.6 KB plus up to 112 KB). This is reported, not hidden; reducing it means a smaller wallet layer than wagmi, a decision for the maintainer |
+| Visual inspection | 1440 px through a recorded violation, 390 and 320 px after a simulation. Fixed: the swap page was 129 KB page-specific with wagmi loaded eagerly (now on demand); the pool select truncated its label (now on its own row); duplicate pool labels (fee added); the generic injected connector appeared even with no wallet (now listed only when no wallet announces itself and `window.ethereum` exists) |
+
+## SDK capabilities F6 needs (none exist yet; M4.2 is NOT STARTED)
+
+Each is a method of the existing boundary. Until the SDK provides it, the swap screen cannot run outside fixture mode, and the `sdk` mode shows the unavailable state.
+
+| Boundary method | What F6 needs from it | State |
+|---|---|---|
+| `getNetwork` | Chain id, name, router address from the deployment manifest (local Anvil: `contracts/deployments/local.json`) | Missing |
+| `listHooks`, `listPools` | Registered hooks with `guardable` and the active hallmark; pools with currencies, fee and `supported` | Missing (F5 gap list applies) |
+| `getTokenState` | Balance and allowance of the input token for the router | Missing |
+| `previewSwap` | Simulation of `AssayRouter.swap` (`eth_simulateV1`, reading `GuardedSwapExecuted.baselineAmount` and violation events), plain `eth_call` fallback with `baselineAvailable: false`; `needsApproval` with the exact amount | Missing. Whether local Anvil and the target RPCs support `eth_simulateV1` is unverified |
+| `buildApproval` | ERC-20 `approve(router, amount)` | Missing |
+| `buildSwap` | `GuardedSwap` encoding: pool key from the pool id, sign of `amountSpecified`, price limit, `limitAmount`, deadline, reporter | Missing |
+| `decodeSwapReceipt` | Outcome from `GuardedSwapExecuted`, `ViolationRecorded` with `ViolationDetected`, `ViolationRecordingFailed`, or a reverted status | Missing |
+| `decodeError` | Router, registry, vault and CurveMeter errors to `Refusal` and `NonConformity`; wallet rejection (EIP-1193 4001); RPC errors with `retryable` | Missing |
+
+Boundary questions found in F6 (the boundary is unchanged):
+- `buildApproval(token, amount)` has no account and no spender. The console assumes the spender is the router and the sender is the connected account.
+- `HookNotGuardable` is one router error, but `Refusal` splits it into `hook-not-active`, `code-hash-mismatch` and `not-bonded`. The SDK needs registry and vault reads to choose; if it cannot, the boundary needs a combined reason.
+- `previewSwap` can report a failure either by resolving with `predicted.kind: "failed"` or by rejecting. The console handles both; the boundary should say which means what (proposal: resolve for protocol outcomes, reject for RPC failures).
+- `previewSwap` gives no expiry. The console treats a preview as stale after 60 seconds by the client clock.
+
 ## Boundary gaps for M4.2 (to coordinate with Cursor; the boundary is unchanged)
 
 - No signal for "no deployment on this network" (`ROUTES.md` lists it as a state). Proposal: `getNetwork()` resolves with a `deployed: false` network, or a typed error.
@@ -126,10 +165,21 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 - The end-to-end suite needs both builds: `pnpm build && pnpm build:fixture` before `pnpm e2e`.
 
 - The prototype renders found four fixes, applied in the tokens: faint grey is not used for text; control borders get a token; dark code blocks get a border; the network indicator is neutral.
-- `eth_simulateV1` availability is to be checked in F6 and F7 (`ARCHITECTURE.md` section 9).
+- `eth_simulateV1` availability is to be checked in F7, with the SDK (`ARCHITECTURE.md` section 9). F6 could not check it without the SDK's call encoding.
+- Fixture approvals take effect when built, before the wallet signs, because the fixture cannot see the chain; a rejected fixture approval still leaves the fixture allowance set until reload. The SDK path reads real allowances.
+- The swap spec needs Foundry's `anvil` on the path (a repository requirement) and port 8545 free or held by a local Anvil.
+- The swap screen shows the balance of the input token only; balances of the output token are not shown.
 - The hero numbers are measured DevStack values, labeled as a local Anvil run. No invented example values remain on the site.
 
 ## Handoff
+
+### 2026-12-05, Claude Code (F6 done against fixtures)
+
+- **Completed**: `/app/swap` and `src/features/swap/` (machine, wording, presentation helpers, outcome panel, form, lazily loaded wallet bridge), `src/config/networks.ts`, fixture previews and swap methods, two scenarios, build-time removal of the fixture adapter from non-fixture builds, Swap in the application bar and links from hook pages, docs `users/swap`, `users/wallet`, `developers/local`, unit and end-to-end tests.
+- **Not production-ready**: the guarded swap cannot run against a chain until the SDK provides the capabilities listed above.
+- **Remote**: `origin/main` was at `314d65f` (the last F5 commit) when F6 started; local `main` was 0 behind. Verify again before any push.
+- **Next**: F7, SDK integration, blocked on M4.2 (Cursor). Raise the F5 boundary gaps and the F6 boundary questions with Cursor first. F8 and F9 can proceed meanwhile where they do not need the SDK.
+- **Resume**: as for F5; the e2e suite now also starts `anvil`.
 
 ### 2026-12-05, Claude Code (F5 done)
 
