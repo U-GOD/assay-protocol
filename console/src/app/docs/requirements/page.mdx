@@ -1,0 +1,29 @@
+export const metadata = { title: "Requirements" };
+
+# Requirements
+
+What a hook, a pool, a token and a swap must satisfy to be guarded.
+
+## Hook
+
+- Must not carry permission bit 3 (`beforeSwapReturnDelta`), bit 1 (`afterAddLiquidityReturnDelta`) or bit 0 (`afterRemoveLiquidityReturnDelta`). Registration refuses such addresses with `UnsupportedHookPermissions`. Custom-curve hooks are therefore not supported.
+- Must have code at registration, and keep the same runtime code: the code hash is pinned and checked on every guarded swap. Proxies whose implementation can change are unsupported.
+- Must be registered by a namer: the hook itself, its `owner()`, or an account the hook approves through `isContractNamer`.
+- Must be Active and bonded with at least the minimum bond (0.05 ETH on test networks).
+
+## Pool
+
+- Both currencies must be ERC-20 tokens. Native ETH (currency zero) is refused with `UnsupportedCurrency`.
+- The LP fee must be dynamic, or static and at most the hallmark's `maxLpFeePips`. A higher static fee is refused as non-conforming (`PoolFeeAboveHallmark`).
+- The pool must be initialized.
+
+## Token
+
+- Standard ERC-20 transfer behavior. Fee-on-transfer and rebasing tokens are outside the guarantee.
+
+## Swap
+
+- Single hop, sent to `AssayRouter.swap`.
+- A non-zero amount, a recipient that is not the zero address, and a deadline in the future.
+- Within 256 meter steps and 64 initialized-tick crossings for the baseline. Larger swaps are refused; split them.
+- The trader approves `AssayRouter` to spend the input token.
