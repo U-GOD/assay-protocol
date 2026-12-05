@@ -1,0 +1,6 @@
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); margin-top: var(--s-8); padding-top: var(--s-5); border-top: 1px solid var(--rule); }
+.pager a { display: block; padding: var(--s-3) var(--s-4); border: 1px solid var(--rule-strong); border-radius: var(--radius); text-decoration: none; color: var(--ink); font-weight: 500; }
+.pager a:hover { border-color: var(--accent); }
+.next { text-align: right; grid-column: 2; }
+.dir { display: block; font-size: var(--text-caption); font-weight: 400; color: var(--slate); }
+@media (max-width: 479px) { .pager { grid-template-columns: 1fr; } .next { grid-column: 1; } }
