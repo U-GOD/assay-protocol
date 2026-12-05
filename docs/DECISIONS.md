@@ -175,6 +175,10 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
   - `canonicalHook(name)` returns the hook and status only if `name` is exactly `<label>.<parent>.eth`, the label is bound, the registry is wired to this resolver, and the live `.eth` registry currently routes the parent label to this registry and this resolver. Otherwise zero and `None`.
 - Consequences: Clients identify a hook by `canonicalHook` (or the `UniversalHelper.findParentRegistry` check in section 2.6) and decide on `assay.guardable`, not on `assay.status` alone. Operator-controlled contracts can affect only non-`assay.` keys. On a Sepolia fork, an expired parent name stops resolving every hook name, and after a grace period of about 28 days anyone can register the label again and serve forged records under the same names; both canonical checks reject them, but clients that skip the check do not (Q-002, M3.4: renewal must be settled before deployment).
 - Amendment (2026-12-05, M3 review `docs/reviews/M3-resolver-review.md`): the constructor is `AssayResolver(registry, rootRegistry, reviewResolver)`. `canonicalHook` additionally requires that the ENS root still routes `eth` to the registry's `.eth` registry (R-02) and that `AssayRegistry` owns the parent token (R-01); any revert from an ENS registry counts as not canonical.
+- Amendment (2026-12-05, independent review `docs/reviews/M3-independent-review.md`):
+  - `canonicalHook` also requires `AssayRegistry` to be the only holder of the parent token's set-subregistry and set-resolver roles and their admin roles (IR-05), and treats a malformed ENS answer like a revert (IR-04).
+  - `assay.review.<id>` is forwarded only if the name has its own record in the review resolver (`getRecordId(node) != 0`); the review resolver's default record is never served (IR-02). A review is attached to a name, not to a hook: reviewers include the hook address or code hash in the value.
+  - The forwarding gas per call is 300,000 (was 100,000), so a record that fills the 4,096-byte return bound can be read from storage (IR-03). The worst case per lookup is two capped calls; on-chain callers should read `assay.*` keys or `canonicalHook`, or budget about 650,000 gas per forwarded key.
 
 ## D-025: Parent name renewal
 
@@ -189,7 +193,7 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Recovery:
   - Before expiry: anyone renews.
   - Expired, within grace (28 days): hook names do not resolve and nothing is canonical; anyone renews and every name is restored with the same owner and wiring (fork test).
-  - Released and not taken: anyone registers the label again with `AssayRegistry` as owner, subregistry and `AssayResolver` as resolver (the registry accepts the token from the `.eth` registry), paying the release premium; every name is restored (fork test).
+  - Released and not taken: anyone registers the label again with `AssayRegistry` as owner, subregistry and `AssayResolver` as resolver (the registry accepts the token from the `.eth` registry), paying the release premium; every name is restored (fork test). The registration must name `AssayRegistry` as owner directly: a name registered to another account and then transferred in may leave routing roles with others, and is then never canonical (independent review IR-05).
   - Taken by someone else: the namespace is lost until their registration lapses. Canonical checks reject it throughout. A new deployment with another parent label is the only other recovery.
 - Trust assumptions: someone pays the renewal before the grace period ends; ENS keeps the registrar renewal path and a reasonable price oracle; ENS governance does not replace the root (M3 review R-I2).
 - Consequences: Guarded swaps, bonds and slashing never depend on ENS (D-008), so a lapse affects identity and records only, not funds or the guarantee. No contract change was needed for renewal.
