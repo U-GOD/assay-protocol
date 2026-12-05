@@ -1,0 +1,24 @@
+export const metadata = { title: "Bonds" };
+
+# Bonds
+
+Native ETH an operator posts so that a recorded violation has a cost.
+
+## Rules
+
+- At least the minimum bond: 0.05 ETH on test networks (a deployment parameter).
+- Only the operator can bond, unbond and withdraw.
+- Unbonding takes three days. The bond keeps counting, and can still be frozen, until it becomes withdrawable. Starting or cancelling unbonding changes nothing for traders.
+- When the bond becomes withdrawable, the hook stops being guardable.
+
+## On a violation
+
+1. The whole bond is frozen at once.
+2. After one day, anyone can call `settle`: 20% is credited to the reporter, 80% is burned (it stays locked in the vault for good).
+3. The reporter withdraws with `claim`, or `claimTo` another address.
+
+The violation path itself transfers no value. All payouts are pulled.
+
+## What a bond is not
+
+Not insurance, and nobody is compensated from it. Guarded traders lose nothing in a measured violation because the swap is undone. An operator who reports its own hook recovers at most the 20% bounty.
