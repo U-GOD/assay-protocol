@@ -3,7 +3,7 @@ import { formatUnitsTruncated, groupDigits } from "@/components/format";
 import { formatPips } from "@/components/HallmarkMark";
 import { labelAnchor, scaleX } from "@/components/scale";
 import { slugify } from "@/components/slug";
-import { dataMode, getProtocol } from "@/protocol";
+import { dataMode, loadProtocol } from "@/protocol";
 
 describe("scaleX", () => {
   it("maps the domain onto the range", () => {
@@ -46,10 +46,11 @@ describe("data mode", () => {
     expect(dataMode("live")).toBe("none");
     expect(dataMode("fixture")).toBe("fixture");
   });
-  it("reports no protocol when no adapter is registered", () => {
-    expect(getProtocol("none")).toBeNull();
-    expect(getProtocol("sdk")).toBeNull();
-    expect(getProtocol("fixture")).toBeNull();
+  it("loads no protocol without an adapter, and the fixture adapter only in fixture mode", async () => {
+    expect(await loadProtocol("none")).toBeNull();
+    expect(await loadProtocol("sdk")).toBeNull(); // the SDK adapter registers in F7
+    const loaded = await loadProtocol("fixture", "not-a-scenario");
+    expect(loaded?.fixture?.scenario).toBe("default");
   });
 });
 
