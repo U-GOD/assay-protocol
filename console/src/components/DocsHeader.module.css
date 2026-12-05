@@ -1,0 +1,6 @@
+.header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: var(--s-5); min-height: var(--header-h); padding: 0 var(--s-6); background: var(--bg); border-bottom: 1px solid var(--rule); }
+.section { color: var(--slate); font-size: 15px; border-left: 1px solid var(--rule); padding-left: var(--s-5); }
+.end { margin-left: auto; display: flex; align-items: center; gap: var(--s-5); font-size: var(--text-small); }
+.app { color: var(--ink-2); }
+@media (max-width: 639px) { .header { padding: 0 var(--s-4); gap: var(--s-3); } .section { padding-left: var(--s-3); } .app { display: none; } }
+@media (max-width: 399px) { .section { display: none; } }
