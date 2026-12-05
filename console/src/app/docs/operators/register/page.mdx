@@ -1,0 +1,47 @@
+export const metadata = { title: "Register" };
+
+# Register
+
+## Purpose
+
+Bind your hook to a label and declare its first hallmark.
+
+## Prerequisites
+
+- The [preparation checklist](/docs/operators/prepare).
+- A free label: 1 to 63 characters of `a-z`, `0-9` and `-`, not starting or ending with `-`.
+- The registry address for your network. No public deployment exists yet; see [Networks and status](/docs/networks).
+
+## Steps
+
+Call `register` from the namer account. The hallmark tuple is `(maxLpFeePips, maxExtraBps0to1, maxExtraBps1to0, version)`; the registry ignores the version you pass and sets 1. The last argument is an optional records resolver (zero for none).
+
+<Source kind="example" />
+
+```
+cast send $REGISTRY "register(string,address,(uint24,uint16,uint16,uint32),address)" \
+  my-hook $HOOK "(3000,30,30,0)" 0x0000000000000000000000000000000000000000 \
+  --rpc-url $RPC_URL --account $OPERATOR_ACCOUNT
+```
+
+## Expected output
+
+The transaction emits `HookRegistered(hook, label, operator, codeHash)` and `HallmarkActivated`. `statusOf(hook)` returns 1 (Registered). The name `my-hook.<parent>.eth` resolves to your hook.
+
+## Common errors
+
+| Error | Cause |
+| --- | --- |
+| `UnsupportedHookPermissions(rejectedFlags)` | The address carries bit 3, 1 or 0 |
+| `NotNamer` | The caller is not the hook, its owner or an approved namer; or the address has no code |
+| `InvalidLabel` / `LabelTaken` | Label format, or already bound |
+| `HookAlreadyRegistered` | The hook already has a label |
+| `InvalidHallmark` | Fee above 1,000,000 pips or extra cost above 10,000 bp |
+
+## Security considerations
+
+Registration is permanent: the label can never be reused and the operator never changes. Anyone can register a confusingly similar label; tell your users your hook address.
+
+## Limitations
+
+Registration alone does not make the hook guardable. Next: [Bond and activate](/docs/operators/bond).
