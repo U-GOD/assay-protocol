@@ -1,0 +1,8 @@
+export const metadata = { title: "Tokens" };
+
+# Tokens
+
+- Only ERC-20 pairs. Pools with native ETH are refused with `UnsupportedCurrency`.
+- Fee-on-transfer and rebasing tokens are outside the guarantee: the amounts the router measures would not match what accounts receive.
+- Bonds and bounties are in native ETH only, held by `BondVault`, and paid by pull.
+- Approve `AssayRouter` only for the amount you intend to swap.
