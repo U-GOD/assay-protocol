@@ -1,0 +1,29 @@
+export const metadata = { title: "Install" };
+
+# Install
+
+## Prerequisites
+
+| Tool | Version used | For |
+| --- | --- | --- |
+| Foundry (`forge`, `anvil`, `cast`) | 1.9.0 | Contracts, tests, DevStack |
+| Node.js | 20 or later (developed on 26) | Console |
+| pnpm | 12 | Console workspace |
+| Git | any recent | Submodules |
+
+## Steps
+
+```
+git clone --recurse-submodules https://github.com/U-GOD/assay-protocol
+cd assay-protocol/contracts && forge build
+cd .. && pnpm install
+```
+
+## Expected output
+
+`forge build` compiles with Solidity 0.8.26 under `via_ir`; the first build takes a few minutes. `pnpm install` installs the console's exactly pinned dependencies.
+
+## Common errors
+
+- Missing `lib/` contents: run `git submodule update --init --recursive`.
+- Slow builds on network or Windows-mounted file systems: expected for the first `via_ir` compile.
