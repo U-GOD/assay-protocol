@@ -724,6 +724,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 #### M4.2 SDK core (Cursor)
 - Files: `sdk/package.json`, `sdk/tsconfig.json`, `sdk/src/*.ts`, `sdk/test/*.test.ts`. Acceptance: section 5.7 functions with vitest tests against an anvil fork.
 - 2026-12-05: the console (`console/`) consumes the SDK through the interface in `docs/frontend/SDK_BOUNDARY.md` (maintainer decision FD-1). The SDK should export what that file's section 3 lists, with the semantics in its section 4; changes to the boundary are recorded there first.
+- 2026-12-05: reassigned to Claude Code by the maintainer. Implemented for boundary version 2 (`SDK_BOUNDARY.md` sections 3 and 6): registry and router reads and builders, outcome and error decoding, deployment validation, chunked event scans. Tested against the repository contracts on an isolated local Anvil with the DevStack deployment, not on a Sepolia fork. Not yet covered from section 5.7: `canonical.ts` (ENS name checks), and an `addresses.ts` generated from `docs/DEPLOYMENTS.md` (the SDK reads deployment manifests through `parseManifest`). `quote.ts` is M4.3.
 
 #### M4.3 SDK quote port (Cursor, Claude review)
 - Acceptance: TypeScript quote equals on-chain CurveMeter for 10,000 generated states (vectors produced by a Foundry script).
