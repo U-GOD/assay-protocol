@@ -1,0 +1,4 @@
+.title { font-size: var(--text-h1-app); line-height: 1.15; }
+.empty { margin-top: var(--s-5); max-width: 68ch; border-top: 1px solid var(--rule); padding-top: var(--s-5); }
+.empty h2 { font-size: var(--text-h3); }
+.empty p { margin-top: var(--s-3); color: var(--ink-2); }
