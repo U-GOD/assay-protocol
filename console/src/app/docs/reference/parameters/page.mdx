@@ -1,0 +1,21 @@
+export const metadata = { title: "Parameters" };
+
+# Parameters
+
+| Name | Value | Where |
+| --- | --- | --- |
+| `HALLMARK_TIMELOCK` | 2 days | Registry constant |
+| `REINSTATE_DELAY` | 2 days | Registry constant |
+| `MAX_STRIKES` | 3 | Registry constant |
+| `MIN_BOND` | 0.05 ETH on test networks | Vault constructor |
+| `UNBOND_DELAY` | 3 days | Vault constant |
+| `BOUNTY_DELAY` | 1 day | Vault constant |
+| `BOUNTY_BPS` | 2000 (20%) | Vault constant |
+| `maxSteps` | 256 | Router constructor |
+| `maxCrossings` | 64 | Router constructor |
+| `MAX_RETURN_BYTES` | 256 | Router constant |
+| `METER_VERSION` | 1 | Meter constant |
+| Hallmark limits | fee at most 1,000,000 pips; extra cost at most 10,000 bp | Registry |
+| Resolver forwarding | 300,000 gas, 4,096 return bytes per lookup | Resolver |
+
+None can be changed after deployment.
