@@ -1,0 +1,34 @@
+export const metadata = { title: "Hook identity" };
+
+# Hook identity
+
+How Assay decides which contract a name refers to, and who answers for it.
+
+## The hook is an address and its code
+
+A hook is identified by its address. At registration the registry stores the hook's runtime code hash. Every guarded swap checks that the code at the address still has that hash; if not, the router refuses the hook with `HookNotGuardable(CodeHashMismatch)`.
+
+The address's low 14 bits are its Uniswap v4 permissions. They cannot change after deployment, which is why permission checks happen once, at registration.
+
+## Who can register
+
+Only a namer of the hook, using the ENSv2 rule:
+
+- the hook address itself;
+- the hook's `owner()`, if it has one;
+- an account for which the hook's `isContractNamer` returns true.
+
+The registering account becomes the **operator** permanently. Changing the hook's owner later does not move accountability.
+
+## One label, one hook
+
+One hook maps to one label and one label to one hook, forever. A label is never reused, even after revocation or retirement.
+
+## What identity does not prove
+
+- Labels are first come, first served. A label that resembles a known project proves nothing about who operates the hook.
+- Identity is the full ENS name together with the registered hook address. Interfaces must show both, and the result of the canonical check (see [ENS names](/docs/concepts/ens)).
+
+## Limitations
+
+Proxies and `DELEGATECALL`-based hooks are not detected at registration. The code-hash pin is the only code-identity control, so a hook whose behavior lives in mutable external code is not meaningfully pinned. Such hooks are unsupported.
