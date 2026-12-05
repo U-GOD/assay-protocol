@@ -1,0 +1,32 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { appNav } from "./nav";
+import { ThemeToggle } from "./ThemeToggle";
+import { Wordmark } from "./Wordmark";
+import styles from "./AppBar.module.css";
+
+export function AppBar({ networkLabel }: { networkLabel: string }) {
+  const path = usePathname();
+  return (
+    <header className={styles.bar}>
+      <Wordmark href="/app" />
+      <nav aria-label="Application" className={styles.nav}>
+        <ul>
+          {appNav.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} aria-current={path === item.href ? "page" : undefined}>
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className={styles.meta}>
+        <span className={styles.network}>{networkLabel}</span>
+        <ThemeToggle />
+      </div>
+    </header>
+  );
+}
