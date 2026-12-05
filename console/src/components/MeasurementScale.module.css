@@ -1,0 +1,24 @@
+.svg { display: block; width: 100%; height: auto; overflow: visible; }
+.svg text { font-family: var(--font-body); }
+.envelope { fill: var(--envelope); }
+.axis { stroke: var(--ink); stroke-width: 1.5; }
+.tick { stroke: var(--rule-strong); }
+.tickLabel { font-family: var(--font-mono) !important; font-size: 11px; fill: var(--slate); }
+.baseline { stroke: var(--ink); stroke-width: 2; }
+.baselineLabel { font-size: 13px; font-weight: 500; fill: var(--ink); }
+.bound { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+.boundLabel { font-size: 13px; font-weight: 500; fill: var(--accent); }
+.ok { fill: var(--ok); stroke: var(--ok); }
+.bad { fill: var(--bad); stroke: var(--bad); }
+.stem { stroke-width: 1.5; }
+.markerLabel { font-size: 13px; font-weight: 500; stroke: none; }
+.axisLabel { font-size: 12px; fill: var(--slate); }
+.wrap { min-width: 0; }
+.legend { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); font-size: var(--text-caption); color: var(--slate); }
+.swatch { width: 14px; height: 10px; background: var(--envelope); border: 1px solid var(--accent); flex: none; }
+/* Below 640 px the figure is scaled to about half size, so text is enlarged in SVG units to stay legible. */
+@media (max-width: 639px) {
+  .tickLabel { font-size: 20px; }
+  .baselineLabel, .boundLabel, .markerLabel { font-size: 23px; }
+  .axisLabel { font-size: 21px; }
+}
