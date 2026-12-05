@@ -49,6 +49,10 @@ interface IAssayRegistry {
     error NotBonded();
     error ReinstateTooEarly(uint64 allowedAt);
     error NotParentRegistry();
+    /// @notice The hook address carries a Uniswap v4 permission that v1 assurance does not support (D-023): bit 3
+    ///         (beforeSwapReturnDelta, custom curves), bit 1 or bit 0 (liquidity return deltas). `rejectedFlags` holds
+    ///         the offending bits.
+    error UnsupportedHookPermissions(uint160 rejectedFlags);
 
     event Initialized(string parentLabel, address resolver, address router, address vault);
     event HookRegistered(address indexed hook, string label, address indexed operator, bytes32 codeHash);
@@ -62,6 +66,7 @@ interface IAssayRegistry {
     event HookRevoked(address indexed hook);
 
     // Operator-facing
+    /// @dev Reverts `UnsupportedHookPermissions` for a hook address with any bit in the registry's rejected set (D-023).
     function register(string calldata label, address hook, Hallmark calldata hallmark, address recordsResolver)
         external;
     function activate(address hook) external;
