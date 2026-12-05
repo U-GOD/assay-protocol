@@ -26,7 +26,7 @@ Pinned versions (chosen 2026-12-05, each released at least 14 days earlier):
 - @playwright/test 1.65.1;
 - @axe-core/playwright 4.14.0.
 
-@tanstack/react-query 5.108.2 was added in F5 as the read cache the architecture specifies (wagmi needs it as a peer dependency). wagmi and viem are added in F6, pinned the same way. minisearch was planned for search but is not used: F4 search is a small function over an index built from the MDX sources, which needs no dependency.
+@tanstack/react-query 5.108.2 was added in F5 as the read cache the architecture specifies (wagmi needs it as a peer dependency). wagmi 3.7.11 and viem 2.58.3 were added in F6, pinned the same way; the wallet code loads on demand. minisearch was planned for search but is not used: F4 search is a small function over an index built from the MDX sources, which needs no dependency.
 
 ## 2. Working rules
 
@@ -138,6 +138,7 @@ Pinned versions (chosen 2026-12-05, each released at least 14 days earlier):
   - Progress is announced through a live region.
   - Wrong-network and wallet-not-connected states render.
   - Component tests cover every state.
+- **Status**: DONE (2026-12-05) against the fixture adapter, with wagmi 3.7.11 and viem 2.58.3. Every acceptance item is met in fixture mode; states are covered by unit tests of the pure state machine and wording and by browser tests of the screen with a test wallet on local Anvil (no component-test library was added). The production path is blocked on M4.2: the SDK capabilities F6 needs are listed in `STATUS.md`.
 
 ### F7. SDK integration
 
