@@ -44,6 +44,8 @@ Facts verified about this set:
 - `ReverseRegistrarAdapter.REVERSE_REGISTRAR()` is `0xA0a1AbcDAe1a2a4A2EF8e9113Ff0e02DD81DC0C6` and the adapter is a controller there. `DefaultReverseRegistrarAdapter.DEFAULT_REVERSE_REGISTRAR()` is `0x4F382928805ba0e23B30cFB75fC9E848e82DFD47` and the adapter is a controller there.
 - The live PermissionedResolver implementation exposes `initialize((address,uint256)[],bytes[])`, `grantSetterRoles(bytes,address)` and `setText(bytes,string,string)`. Roles granted through `grantSetterRoles` are scoped to one record key across every name on the resolver instance. It does not expose the `authorize*Roles` functions found on the `main` branch.
 - Registry navigation (`findParentRegistry`, `findCanonicalName`, `findRegistries`) is on `UniversalHelper`, not on the Universal Resolver.
+- Observed on a fork at block `12273310` (2026-12-05, `AssayEnsForkTest`): after a `.eth` name expires, `getSubregistry` returns zero and the Universal Resolver reverts for every name below it. The label became available again 28 days after expiry (not yet on day 27), at a total price (registration plus premium) of about 99.95 million MockUSDC for a 12-character label at that moment.
+- The public endpoint `https://ethereum-sepolia-rpc.publicnode.com` refuses state at the pinned fork block `12265490` (archive request, HTTP 403); tests at that block need an archive endpoint.
 
 ## Uniswap v4 and related (Sepolia)
 
