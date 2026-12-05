@@ -2,18 +2,28 @@ export const metadata = { title: "Wallets" };
 
 # Wallets
 
-<Source kind="planned" />
+<Source kind="none" />
 
-The application's swap screen (planned) connects to browser wallets through the standard wallet discovery protocol (EIP-6963). It sends transactions from your wallet; Assay never holds your keys.
+The swap screen connects to browser wallets that announce themselves through the standard wallet discovery protocol (EIP-6963), or through the browser's injected provider when none does. There is no WalletConnect and no third-party wallet modal. The screen sends transactions through your wallet; Assay never asks for, receives or stores a private key or recovery phrase.
+
+The wallet code loads only when you choose to connect, or when this browser remembers an earlier connection.
 
 ## What you will need
 
-- A browser wallet on the network where Assay is deployed. No public deployment exists yet.
+- A browser wallet on the network where Assay is deployed. No public deployment exists yet, and the swap screen accepts no public network until one is recorded.
 - For local testing, a wallet connected to Anvil (`http://127.0.0.1:8545`, chain id 31337) with one of Anvil's default accounts, which DevStack funds with demo tokens. Never use those keys anywhere else.
+
+## What the screen shows
+
+Your account, the network your wallet is on, and the wallet's name. If the wallet is on another chain, the screen says so, blocks simulation and sending, and offers to switch.
 
 ## Approvals
 
-A guarded swap pulls the input token from your account, so you approve `AssayRouter` for the input token first. Approve only what you intend to swap.
+A guarded swap pulls the input token from your account, so the router needs an allowance. The screen asks for exactly the amount the swap needs, never an unlimited allowance.
+
+## Rejections
+
+If you reject a request in your wallet, nothing is sent and your entries are kept. A rejection has no protocol meaning; it is never recorded against a hook.
 
 ## Local resets
 
