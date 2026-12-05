@@ -1,0 +1,4 @@
+# pnpm workspace. TypeScript packages live in the folders listed in AGENTS.md section 5.
+packages:
+  - console
+  - sdk
