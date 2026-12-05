@@ -1,0 +1,9 @@
+.banner { background: var(--warn-weak); border-bottom: 1px solid var(--warn); color: var(--ink); font-size: var(--text-small); padding: var(--s-2) var(--s-6); }
+.banner p { margin: 0; max-width: none; }
+.banner strong { font-weight: 600; }
+.detail { color: var(--ink-2); }
+.banner a { color: var(--ink); }
+@media (max-width: 639px) {
+  .banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; border-bottom: 0; border-top: 1px solid var(--warn); padding: var(--s-2) var(--s-4); }
+  .detail { display: none; }
+}
