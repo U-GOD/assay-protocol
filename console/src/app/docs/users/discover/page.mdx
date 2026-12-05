@@ -1,0 +1,19 @@
+export const metadata = { title: "Discover hooks" };
+
+# Discover hooks
+
+<Source kind="planned" />
+
+How the application will list hooks, and what you can already do without it.
+
+## Where hooks come from
+
+There is no list in the contracts. Hooks are found from `HookRegistered` events emitted by `AssayRegistry` since its deployment block, then each is read with `guardView` and the ENS records.
+
+## What a listing shows
+
+Each hook's name, address, status, hallmark, bond and whether it is guardable now. A name alone proves nothing: always check the address, and the canonical check where ENS is available.
+
+## Without the application
+
+Use the events and calls in [Monitor your hook](/docs/operators/monitor), or the DevStack manifest locally.
