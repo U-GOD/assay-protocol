@@ -1,0 +1,44 @@
+export const metadata = { title: "Examples" };
+
+# Examples
+
+<Source kind="local" />
+
+A guarded swap with `cast` against DevStack, from Anvil account 1 (funded with demo tokens by DevStack). Run from `contracts/` after deploying the stack.
+
+## Set up
+
+```
+R=http://127.0.0.1:8545; J=deployments/local.json
+ME=0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+ROUTER=$(jq -r .contracts.router $J); T0=$(jq -r .tokens.token0 $J); T1=$(jq -r .tokens.token1 $J)
+HOOK=$(jq -r .hooks.steady.address $J)
+cast send $T0 "approve(address,uint256)" $ROUTER 1000000000000000000 --unlocked --from $ME --rpc-url $R
+```
+
+## Simulate, then send
+
+The tuple is `(key, zeroForOne, amountSpecified, sqrtPriceLimitX96, limitAmount, recipient, deadline, hookData, reporter)`. `-1000000000000000000` is an exact input of 1 DEMA; `4295128740` is the lowest allowed price limit for a token 0 to token 1 swap.
+
+```
+P="(($T0,$T1,3000,60,$HOOK),true,-1000000000000000000,4295128740,0,$ME,9999999999,0x,0x0000000000000000000000000000000000000000)"
+cast call $ROUTER "swap(((address,address,uint24,int24,address),bool,int256,uint160,uint256,address,uint256,bytes,address))(uint8,uint256,uint256,uint256)" "$P" --from $ME --rpc-url $R
+cast send $ROUTER "swap(((address,address,uint24,int24,address),bool,int256,uint160,uint256,address,uint256,bytes,address))" "$P" --unlocked --from $ME --rpc-url $R
+```
+
+## Expected output
+
+On a fresh DevStack, `cast call` prints the outcome, amount in, amount out and input refund:
+
+```
+0
+1000000000000000000 [1e18]
+995506739890164752 [9.955e17]
+0
+```
+
+`0` is `Executed`. The transaction then succeeds and emits `GuardedSwapExecuted`. (Verified on a fresh DevStack on 2026-12-05.)
+
+## Common errors
+
+A revert from the token during settlement: the approval is missing or too small. `HookNotGuardable`: the hook is suspended (for example, `bait` after the demo).
