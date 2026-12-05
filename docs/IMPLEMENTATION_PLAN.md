@@ -126,7 +126,7 @@ There are no other cross-contract calls. Deployment wires the addresses once; no
 - Namespace: one `.eth` parent name (label chosen at deployment, `assay` if available) registered through the live `ETHRegistrar` with owner, subregistry and resolver set to Assay contracts (D-009).
 - Hook names: `<label>.<parent>.eth`, leaves in `AssayRegistry` (D-006).
 - Records: computed by `AssayResolver` (section 5.5). Explicit status, never a null resolver (D-007).
-- Canonical check for clients: `UniversalHelper.findParentRegistry(name) == AssayRegistry`, `AssayRegistry.hookOfLabel(label) == addr(name)`.
+- Canonical check for clients: `AssayResolver.canonicalHook(name)` (one on-chain call, D-024), or off-chain `UniversalHelper.findParentRegistry(name) == AssayRegistry`, `AssayRegistry.hookOfLabel(label) == addr(name)`. Decide on `assay.guardable`, not on `assay.status` alone.
 - Labels are first come, first served (D-019). A label is not proof of affiliation or authenticity; identity is the full ENS name plus the registered hook address. The SDK (5.7) and any interface (M5.5) must state this and show the hook address and the canonical-check result next to every name.
 - Reviewers: shared live `PermissionedResolver` proxy; each reviewer gets `setText` rights on `assay.review.<reviewerId>` through `grantSetterRoles`.
 - Agent records (ENSIP-25 `agent-registration[...]`, ENSIP-26 `agent-context`, `agent-endpoint[...]`, ENSIP-28 `accounts[...]`, ENSIP-31 `payment-preference`): served from the operator's own records resolver through forwarding. Assay does not validate their content.
@@ -285,6 +285,7 @@ Each invariant names the tests that must cover it.
 | I-15 | A guarded swap on a pool whose static LP fee exceeds the hallmark never records a violation; no pool configuration a third party can choose records a violation against a hook that takes nothing and sets no fee. | M2.6 remediation tests (`AssayRouterRemediationTest`) |
 | I-16 | A bond counts toward `isBonded` exactly while it is at least `MIN_BOND`, not frozen and not withdrawable; `beginUnbond` and `cancelUnbond` never change `isBonded` at the time of the call. | M2.2 invariant, M2.6 remediation tests |
 | I-17 | No hook whose address carries v4 permission bit 3 (beforeSwapReturnDelta), 1 or 0 (liquidity return deltas) ever has a registry record, an operator, a bond, an Active status or a recorded violation (D-023). | `AssayRegistryHookScopeTest`, `AssayRouterHookScopeTest`, `M26RemediationRouterReview.test_N01_*` |
+| I-18 | Every record `AssayResolver` serves is computed from registry and vault state at read time; no address can write one, and no operator-chosen contract is ever consulted for an `assay.` key. | `AssayResolverTest`, `AssayEnsForkTest` |
 
 ---
 
@@ -459,7 +460,7 @@ Open: cap values (D-018, Proposed; confirmed in M2.4).
 
 ### 5.5 AssayResolver (`contracts/src/registry/AssayResolver.sol`)
 
-Status: **Specified** (G3-validated), implemented in M3.1.
+Status: **Implemented** in M3.1 (`contracts/src/registry/AssayResolver.sol`), details in D-024. Constructor `(AssayRegistry registry, address reviewResolver)`; no owner, no setter.
 
 - `resolve(bytes name, bytes data) returns (bytes)` (ENSIP-10, interface `0x9061b923`). Reverts `NodeMismatch` if the node in `data` is not the namehash of `name`.
 - Records for a bound hook name `<label>.<parent>.eth`:
@@ -470,18 +471,23 @@ Status: **Specified** (G3-validated), implemented in M3.1.
 | `addr(bytes32,uint256)` | coin type 60 | hook address bytes; empty otherwise |
 | `text(bytes32,string)` | `assay.status` | `registered`, `active`, `suspended`, `revoked` |
 | | `assay.hallmark` | `v<version>;maxLpFeePips=<n>;maxExtraBps0to1=<n>;maxExtraBps1to0=<n>` if Active, else empty |
-| | `assay.pending` | same format plus `;eta=<unix>` if a loosening is pending, else empty |
+| | `assay.pending` | same format plus `;eta=<unix>` if Active and a loosening is pending, else empty |
 | | `assay.hook`, `assay.operator` | lowercase hex address |
 | | `assay.codehash` | `0x`-prefixed hex |
 | | `assay.strikes` | decimal |
-| | `assay.bond` | decimal wei of the active bond |
+| | `assay.bond` | decimal wei of the bond while it counts (`isBonded`), else `0` |
+| | `assay.guardable` | `true` if Active, code hash matches and bond counts (the router's precondition), else `false` |
+| | `assay.revocation` | `retired` or `violations` if revoked, else empty |
 | | `assay.review.<id>` | forwarded to the review resolver |
-| | any other key | forwarded to the hook's `recordsResolver` if set, else empty; never for keys starting with `assay.` |
+| | any other `assay.` key | empty |
+| | any other key | forwarded to the hook's `recordsResolver` if set (ENSIP-10 `resolve`, then `text`), else empty; never for keys starting with `assay.` in any casing |
 | `data(bytes32,string)` (ENSIP-24) | `assay.hallmark` | `abi.encode(Hallmark)` if Active, else empty |
 
 - Parent name: `text(description)` only; no Assay records.
 - Any other name (unbound sibling, deeper name): empty results, never forwarded.
-- Forwarding uses `staticcall` with a gas cap and bounded return data; failures return empty values.
+- Forwarding uses `staticcall` with 100,000 gas, at most 4,096 return bytes and a validated string encoding; failures return empty values.
+- Other record types revert `UnsupportedSelector`; malformed names revert `InvalidName`.
+- `canonicalHook(bytes name) returns (address hook, Status status)`: nonzero only for an exact bound hook name while the live `.eth` registry routes the parent to this registry and resolver (D-024).
 
 ### 5.6 Review resolver
 
@@ -684,6 +690,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Files: `contracts/src/registry/AssayResolver.sol`, `contracts/test/registry/AssayResolver.t.sol`.
 - Invariants: I-12, I-13.
 - Acceptance: every record in section 5.5 tested in every status; node mismatch; deeper and sibling names; forwarding failure returns empty; `assay.*` keys never forwarded.
+- Implemented 2026-12-05: `AssayResolverTest` (37 tests, real registry and vault).
 
 #### M3.2 Review resolver setup (task package for Cursor)
 - Owner: Cursor. Reviewer: Claude Code. Complexity: M. Dependencies: M3.1.
@@ -696,6 +703,7 @@ Each milestone lists: phase, owner, complexity (L/M/H), dependencies, files, req
 - Objective: port the G3 fork tests (`research/feasibility/g3/G3Fork.t.sol`) to the production registry and resolver, including the null-resolver hazard as a documented regression (testing that the production design does not leak).
 - Files: `contracts/test/fork/AssayEns.fork.t.sol`.
 - Acceptance: passes at fork block `12265490` and at a current block.
+- 2026-12-05: written by Claude Code at the maintainer's direction (M3 brief) as `AssayEnsForkTest`, with the production router on the deployed PoolManager. Passes at block 12273310; block 12265490 needs an archive endpoint (the public endpoint refuses archive state), not yet run.
 
 #### M3.4 Parent name renewal (Q-002)
 - Owner: Claude Code. Complexity: M. Dependencies: none.
@@ -793,4 +801,4 @@ All live steps require approval.
 - Honest operators must cap their own dynamic fees in hook code; otherwise external state manipulation could push their fee over the declared maximum.
 - BUSL-1.1 constraint on CurveMeter before 2027-06-15 (D-004).
 - The ENSv2 Sepolia deployment set has changed before and may change again; the deployment checker detects it.
-- Parent name expiry would stop resolution of every hook name (Q-002).
+- Parent name expiry would stop resolution of every hook name, and after about 28 days anyone could re-register the label and serve forged records that only canonical checks reject (Q-002; observed on a fork, `AssayEnsForkTest.test_parentExpiry_canonicalCheckFailsClosed`).
