@@ -18,7 +18,8 @@ bytecode_hash = "none"
 # on long swaps (D-005); tests need an unbounded test gas limit to observe that.
 gas_limit = "18446744073709551615"
 # The deployed-bytecode suites (test/fork) read the recorded Sepolia PoolManager runtime code.
-fs_permissions = [{ access = "read", path = "./test/fork/data" }]
+# script/Deploy.s.sol reads and writes its manifest under ./deployments (dry runs under ./deployments/dry-run).
+fs_permissions = [{ access = "read", path = "./test/fork/data" }, { access = "read-write", path = "./deployments" }]
 remappings = [
   "v4-core/=lib/v4-core/",
   "forge-std/=lib/v4-core/lib/forge-std/src/",
