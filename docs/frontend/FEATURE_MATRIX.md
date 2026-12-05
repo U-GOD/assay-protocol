@@ -90,6 +90,8 @@ Multi-hop routes; native ETH pairs; fee-on-transfer, rebasing and other non-stan
 
 ## 4. Decisions needed from the maintainer
 
+Resolved 2026-12-05 (see `STATUS.md`): FD-1, the SDK stays with Cursor and the console uses `SDK_BOUNDARY.md`; FD-2, the folder is `console/`; FD-3 and FD-4 approved as recommended. The recommendations below are kept as the record of what was proposed.
+
 | ID | Question | Recommendation |
 |---|---|---|
 | FD-1 | Where the integration layer lives. M4.2 (`sdk/`) is assigned to Cursor and not started. | Reassign the parts of M4.2 the frontend needs to Claude Code and build them in `sdk/` per plan 5.7, so nothing is duplicated later. |
