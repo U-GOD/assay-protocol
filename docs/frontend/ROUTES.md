@@ -19,7 +19,7 @@ Footer links (verified): repository `https://github.com/U-GOD/assay-protocol`, d
 
 ## 2. Application (`console/src/app/app`)
 
-Layout: application bar (Overview, Hooks, Swap, Activity, Reviews), network selector, account control. Every data panel shows the block it was read at.
+Layout: application bar (Overview, Hooks, Swap, Activity, Reviews), network selector, account control. Every data panel shows the block it was read at. As built in F5: Overview, Hooks, Activity and Reviews; Swap, the network selector and the account control arrive with F6 and F7, and nothing links to them before then. Fixture data shows "Fixture data, not read from a chain." where a block would be, and the persistent fixture banner.
 
 | Route | Purpose | Data sources | Key states |
 |---|---|---|---|
