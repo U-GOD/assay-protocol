@@ -1,0 +1,27 @@
+export const metadata = { title: "Violations" };
+
+# Violations
+
+The only outcome recorded against a hook.
+
+## Conditions
+
+A violation is recorded only after a clean, complete measurement (see [Measurement](/docs/concepts/measurement)) whose result is past the bound.
+
+## What happens
+
+- The inner swap is undone. No tokens move; the trader keeps the input.
+- `AssayRouter` emits `ViolationDetected` with the full evidence: pool, hook, direction, amount, price limit, `hookData` hash, hallmark version, fee, `maxExtraBps`, baseline, actual amount, bound and meter version.
+- `AssayRegistry` records it (`ViolationRecorded`), suspends the hook and increases its strikes.
+- `BondVault` freezes the whole bond (`Frozen`).
+- The call returns `ViolationRecorded` rather than reverting, so the record persists.
+
+If recording itself fails, the router emits `ViolationRecordingFailed`, the swap is still undone, and the call still returns `ViolationRecorded`. Only the events tell the two cases apart: look for `ViolationRecorded` from the registry, or `ViolationRecordingFailed` from the router.
+
+## The reporter
+
+`GuardedSwap.reporter` names the bounty recipient; zero means the account that sent the swap. The field is not authenticated: anyone who sees a pending report can send the same swap naming themselves, and the first recorded wins.
+
+## What is not a violation
+
+Hook reverts, out-of-gas, malformed return data, partial fills, meter limits, and pools with a static fee above the hallmark. These are refused and record nothing.
