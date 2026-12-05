@@ -1,0 +1,28 @@
+export const metadata = { title: "CurveMeter" };
+
+# CurveMeter
+
+The library that computes the baseline.
+
+## What it does
+
+Given a pool, an LP fee, an amount and a price limit, `CurveMeter` replays the PoolManager's concentrated-liquidity swap loop against the pool's live state and returns the amounts the PoolManager would return. It reads `slot0`, active liquidity, tick-bitmap words and the `liquidityNet` of each crossed initialized tick through `extsload`. It writes nothing.
+
+## Limits
+
+- `maxSteps` (256): loop iterations.
+- `maxCrossings` (64): initialized ticks crossed.
+
+Exceeding either reverts with `StepLimitExceeded` or `CrossingLimitExceeded`, and the swap is refused. A capped quote reads at most 322 storage slots. Measured worst case with every read cold: the meter costs about 1.95 million gas and a guarded swap about 4.67 million.
+
+## Errors
+
+`AmountSpecifiedZero`, `InvalidLpFee`, `PoolNotInitialized`, `PriceLimitAlreadyExceeded`, `PriceLimitOutOfBounds`, `InvalidFeeForExactOut`, `StepLimitExceeded`, `CrossingLimitExceeded`. See [Errors](/docs/reference/errors).
+
+## Evidence
+
+217,988 swaps compared with the PoolManager, 0 mismatches (G1); 10,000 cases against the deployed Sepolia PoolManager, no mismatch (G4).
+
+## License
+
+BUSL-1.1, because it derives from Uniswap v4-core, until 2027-06-15. The rest of the contracts are MIT.
