@@ -1,0 +1,38 @@
+export const metadata = { title: "Run the console locally" };
+
+# Run the console locally
+
+## Purpose
+
+Run this site, the application and the documentation on your machine.
+
+## Steps
+
+```
+pnpm install
+pnpm --filter console dev
+```
+
+Open `http://localhost:3100`.
+
+## Data modes
+
+The application reads protocol data only through the SDK boundary. `NEXT_PUBLIC_ASSAY_DATA` selects the source:
+
+| Value | Behavior |
+| --- | --- |
+| unset | No protocol data. The application says so and makes no requests. |
+| `fixture` | Development fixtures, every screen labeled "Development fixture data. Not protocol state." (planned) |
+| `sdk` | The SDK adapter against a configured network (planned, after the SDK) |
+
+## Checks
+
+```
+pnpm --filter console typecheck
+pnpm --filter console test
+pnpm --filter console build
+pnpm --filter console report:js
+pnpm --filter console e2e
+```
+
+`report:js` prints the shared framework JavaScript, each page's own JavaScript, and the total, and fails if a page's own JavaScript exceeds 30 KB compressed.
