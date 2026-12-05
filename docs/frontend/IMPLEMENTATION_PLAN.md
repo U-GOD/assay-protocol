@@ -67,7 +67,7 @@ wagmi and viem are added in F6, pinned the same way.
   5. Fonts are self-hosted through `next/font`, with metric-adjusted fallbacks and no request to Google at runtime. The OFL licensing is recorded.
 - **Tests**: `pnpm --filter console typecheck`, `pnpm --filter console test`, `pnpm --filter console build`, `pnpm --filter console e2e`.
 - **Risks**: slow installs and builds on `/mnt/c`. Playwright needs its pinned Chromium build; if it is not cached, `pnpm exec playwright install chromium` downloads it (project-local cache, no global tool).
-- **Status**: IN PROGRESS (2026-12-05).
+- **Status**: DONE (2026-12-05). Evidence in `STATUS.md`. `Readout` and `Address` moved to F5.
 
 ### F2. Local development stack
 
