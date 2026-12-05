@@ -1,0 +1,42 @@
+export const metadata = { title: "Events" };
+
+# Events
+
+## AssayRouter
+
+```solidity
+event GuardedSwapExecuted(PoolId indexed poolId, address indexed hook, address indexed trader,
+    uint256 amountIn, uint256 amountOut, uint256 inputRefund, uint256 baselineAmount);
+event ViolationDetected(PoolId indexed poolId, address indexed hook, address indexed reporter,
+    bytes32 evidenceHash, ViolationEvidence evidence);
+event ViolationRecordingFailed(address indexed hook, bytes32 evidenceHash);
+```
+
+`ViolationEvidence` is `(poolId, hook, zeroForOne, amountSpecified, sqrtPriceLimitX96, hookDataHash, hallmarkVersion, maxLpFeePips, maxExtraBps, baselineAmount, actualAmount, boundAmount, meterVersion)`.
+
+## AssayRegistry
+
+```solidity
+event Initialized(string parentLabel, address resolver, address router, address vault);
+event HookRegistered(address indexed hook, string label, address indexed operator, bytes32 codeHash);
+event HookActivated(address indexed hook);
+event HallmarkActivated(address indexed hook, Hallmark hallmark);
+event HallmarkQueued(address indexed hook, Hallmark hallmark, uint64 eta);
+event RecordsResolverSet(address indexed hook, address recordsResolver);
+event ViolationRecorded(address indexed hook, address indexed reporter, bytes32 evidenceHash, uint8 strikes);
+event HookReinstated(address indexed hook);
+event HookRetired(address indexed hook);
+event HookRevoked(address indexed hook);
+```
+
+## BondVault
+
+```solidity
+event Bonded(address indexed hook, address indexed operator, uint256 amount, uint256 total);
+event UnbondStarted(address indexed hook, uint64 at);
+event UnbondCancelled(address indexed hook);
+event Withdrawn(address indexed hook, address indexed operator, uint256 amount);
+event Frozen(address indexed hook, address indexed reporter, uint256 amount);
+event Settled(address indexed hook, address indexed reporter, uint256 bounty, uint256 burned);
+event Claimed(address indexed account, address indexed to, uint256 amount);
+```
