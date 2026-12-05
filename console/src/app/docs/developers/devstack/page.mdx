@@ -1,0 +1,99 @@
+export const metadata = { title: "Local stack (DevStack)" };
+
+# Local stack (DevStack)
+
+<Source kind="local" />
+
+## Purpose
+
+`contracts/script/DevStack.s.sol` deploys the repository's Assay contracts, unchanged, on a local Anvil chain, with a fresh Uniswap v4 PoolManager, two mock tokens, and two demonstration hooks that are registered, bonded and active. It refuses any chain other than 31337 and never touches a public network.
+
+## Prerequisites
+
+- Foundry 1.9.0 (`forge`, `anvil`, `cast`), submodules checked out.
+- `jq` for the verification commands.
+
+## Steps
+
+1. Start a fresh chain: `anvil`.
+2. From `contracts/`, deploy:
+
+```
+forge script script/DevStack.s.sol --rpc-url http://127.0.0.1:8545 --broadcast --unlocked \
+  --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+```
+
+3. Optionally run the demonstration (once per fresh chain):
+
+```
+forge script script/DevStack.s.sol --sig "demo()" --rpc-url http://127.0.0.1:8545 --broadcast --unlocked \
+  --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+```
+
+`--unlocked --sender` signs with Anvil's default account 0 through the node; no key is passed.
+
+## What is deployed
+
+1. `PoolManager` and the v4 liquidity test router.
+2. Two mock ERC-20 tokens, DEMA and DEMB (18 decimals).
+3. ENS stand-ins: `EthRegistryStub` and `ReviewResolverStub`.
+4. `AssayRegistry`, `AssayResolver`, `BondVault` (minimum 0.05 ETH) and `AssayRouter` (256 steps, 64 crossings), wired with `initialize`.
+5. Two `OwnedBaitHook` fixtures through the CREATE2 deployer, at addresses carrying the `afterSwap` and `afterSwapReturnDelta` permission bits: `steady` (takes 10 bp) and `bait` (takes 0 bp until the demo raises it to 75 bp).
+6. One pool per hook (0.3% fee, tick spacing 60, price 1:1) with liquidity.
+7. Both hooks registered with hallmark 0.3% and 30 bp, bonded with 1 ETH, and activated.
+8. Demo tokens minted to Anvil accounts 1, 2 and 3.
+9. The manifest `contracts/deployments/local.json`.
+
+## Expected output
+
+The script logs every address and ends with `ONCHAIN EXECUTION COMPLETE & SUCCESSFUL`. The demonstration logs `steady outcome (0 = Executed): 0` and `bait outcome (1 = ViolationRecorded): 1`.
+
+## Addresses
+
+On a fresh default `anvil`, every run gives the same addresses (verified by restarting and comparing manifests). They are local addresses, valid only on that chain; the manifest is authoritative.
+
+| Contract | Local address |
+| --- | --- |
+| PoolManager | `0x5FbDB2315678afecb367f032d93F642f64180aa3` |
+| AssayRegistry | `0x0165878A594ca255338adfa4d48449f69242Eb8F` |
+| AssayResolver | `0xa513E6E4b8f2a923D98304ec87F64353C4D5C853` |
+| BondVault | `0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6` |
+| AssayRouter | `0x8A791620dd6260079BF849Dc5567aDC3F2FdC318` |
+| token0 (DEMA) | `0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0` |
+| token1 (DEMB) | `0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9` |
+| `steady` hook | `0xCc93eD6d693285EA9CF306d1Aa763F02e850c044` |
+| `bait` hook | `0xe899108069ebe172d3022Cf4bb1CC47DC09dC044` |
+
+## Measured values
+
+From the demonstration, exact input of 1 DEMA, in DEMB base units: baseline 996503243133298050; bound 993513733403898155; `steady` delivered 995506739890164752; `bait` measured 989029468809798315, 45 bp past the bound.
+
+## Verify
+
+```
+R=http://127.0.0.1:8545; J=deployments/local.json
+cast call $(jq -r .contracts.registry $J) 'statusOf(address)(uint8)' $(jq -r .hooks.bait.address $J) --rpc-url $R
+cast call $(jq -r .contracts.vault $J) 'isBonded(address)(bool)' $(jq -r .hooks.bait.address $J) --rpc-url $R
+```
+
+After the demonstration: status `3` (Suspended) and `false`.
+
+## Reset
+
+Stop Anvil, start it again, and rerun step 2. The manifest is rewritten with the same content. Clear your wallet's activity data for the local network, or it will use stale nonces.
+
+## Common errors
+
+| Symptom | Fix |
+| --- | --- |
+| `DevStack: local Anvil (chain id 31337) only` | Point `--rpc-url` at the local Anvil |
+| `DevStack: hook deployment failed` | Start plain `anvil` (the CREATE2 deployer must exist) |
+| Different addresses or a revert on the first transaction | The chain is not fresh; reset |
+| `DevStack: no stack at the manifest addresses` | Anvil restarted after deployment; deploy again |
+| `HookNotGuardable` in the demo | The demo already ran; reset |
+
+## Limitations
+
+- ENS names, records and reviews come from local stand-ins, not ENSv2. A Sepolia-fork mode is planned.
+- The hooks are test fixtures; `OwnedBaitHook` lets anyone change its fee.
+- No Multicall3 on this chain.
