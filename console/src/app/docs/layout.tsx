@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Collapsible } from "@/components/Collapsible";
 import { DocsHeader } from "@/components/DocsHeader";
 import { DocsSidebar } from "@/components/DocsSidebar";
 import { SkipLink } from "@/components/SkipLink";
@@ -16,10 +17,9 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
       <DocsHeader />
       <div className={styles.grid}>
         <aside className={styles.side}>
-          <details className={styles.menu} open>
-            <summary>Documentation menu</summary>
+          <Collapsible label="Documentation menu" variant="inline">
             <DocsSidebar sections={docsNav} />
-          </details>
+          </Collapsible>
         </aside>
         <main id="main" tabIndex={-1} className={styles.main}>
           <article id="docs-article" className={article.article}>
