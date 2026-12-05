@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { docsNav } from "../../src/app/docs/nav";
 
 // Foundation checks (IMPLEMENTATION_PLAN.md F1, acceptance 3): every route at four viewports and both themes.
 // Data source: static pages; no chain access. Screenshots go to screens/ (outside test-results, which Playwright empties on every run) for visual inspection.
@@ -10,6 +11,9 @@ const routes = [
   { path: "/security", name: "security" },
   { path: "/app", name: "app" },
   { path: "/docs", name: "docs" },
+  { path: "/docs/developers/devstack", name: "docs-devstack" },
+  { path: "/docs/reference/errors", name: "docs-errors" },
+  { path: "/docs/concepts/hallmarks", name: "docs-hallmarks" },
 ];
 const viewports = [
   { name: "1440", width: 1440, height: 1000 },
@@ -80,4 +84,66 @@ test("documentation menu starts closed on phones and open on desktop", async ({ 
   await page.reload();
   await expect(page.getByRole("button", { name: "Documentation menu" })).toBeHidden();
   await expect(intro).toBeVisible();
+});
+
+// Every documentation page, at a desktop and a phone width: no overflow, one h1, no accessibility violations.
+const docPages = docsNav.flatMap((s) => s.pages);
+for (const vp of [viewports[0]!, viewports[2]!, viewports[3]!]) {
+  test(`all ${docPages.length} documentation pages at ${vp.name}px`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    const problems: string[] = [];
+    page.on("pageerror", (e) => problems.push(e.message));
+    for (const doc of docPages) {
+      await page.goto(doc.href);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (overflow > 0) problems.push(`${doc.href}: ${overflow}px horizontal overflow`);
+      if ((await page.locator("h1").count()) !== 1) problems.push(`${doc.href}: not exactly one h1`);
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      for (const v of axe.violations) problems.push(`${doc.href}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+    }
+    expect(problems).toEqual([]);
+  });
+}
+
+test("documentation search finds content and follows a result with the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/docs");
+  const box = page.getByRole("searchbox", { name: "Search the documentation" });
+  await box.fill("unbond");
+  const results = page.getByRole("search").getByRole("link");
+  await expect(results.first()).toBeVisible();
+  await expect(page.getByRole("search").getByRole("status")).toContainText("result");
+  await expect(results.filter({ hasText: "Bond and activate" }).first()).toBeVisible();
+  await box.fill("zzqqxx");
+  await expect(page.getByRole("search").getByRole("status")).toContainText("No results");
+  await box.fill("canonicalHook");
+  await results.first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/docs\//);
+  await expect(box).toHaveValue("");
+});
+
+test("documentation search works on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/docs/quickstart");
+  const box = page.getByRole("searchbox", { name: "Search the documentation" });
+  await expect(box).toBeVisible();
+  await box.fill("custom curve");
+  await expect(page.getByRole("search").getByRole("link").first()).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveValue("");
+});
+
+test("previous and next links follow the sidebar order", async ({ page }) => {
+  await page.goto("/docs/quickstart");
+  const pager = page.getByRole("navigation", { name: "Previous and next pages" });
+  await expect(pager.getByRole("link", { name: /Core concepts/ })).toHaveAttribute("href", "/docs/concepts");
+  await expect(pager.getByRole("link", { name: /Networks and status/ })).toHaveAttribute("href", "/docs/networks");
+  await page.goto("/docs");
+  await expect(pager.getByRole("link")).toHaveCount(1);
+  await page.goto("/docs/reference/glossary");
+  await expect(pager.getByRole("link")).toHaveCount(1);
 });
