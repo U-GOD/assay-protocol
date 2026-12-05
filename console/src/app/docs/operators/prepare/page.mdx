@@ -1,0 +1,34 @@
+export const metadata = { title: "Prepare your hook" };
+
+# Prepare your hook
+
+## Purpose
+
+Make sure your hook can be registered and will not be slashed for behavior you did not intend.
+
+## Why it matters
+
+Assay measures what your hook does in every pool that uses it and for every input a trader chooses. Your registration covers all of them.
+
+## Prerequisites
+
+- A deployed Uniswap v4 hook whose address does not carry permission bit 3, 1 or 0. Choose the bits when you mine the address; they cannot change later.
+- Code that will not change: the code hash is pinned at registration. Upgradeable proxies are unsupported.
+- An account that is the hook, its `owner()`, or approved by the hook's `isContractNamer`. It becomes the operator permanently.
+
+## Checklist
+
+1. **Restrict pools.** Anyone can create a pool with your hook. Reject unsupported pools in `beforeInitialize` if your hook is not designed for arbitrary currency pairs, fees and tick spacings.
+2. **Cap every input-dependent cost.** Fees derived from `hookData`, oracles, volatility or time must be clamped in code to your hallmark. For an `afterSwap` adjustment, take at most `maxExtraBps` of the pool's own delta (the `delta` argument), rounded down.
+3. **Do not move the pool against the trader in `beforeSwap`** on input others control. The baseline is computed before `beforeSwap` runs; run such actions in `afterSwap` instead.
+4. **Do not expose cost-changing configuration** to arbitrary callers.
+5. **Cap your own dynamic fee.** Only your hook can set a dynamic LP fee, so a dynamic fee above your hallmark is your responsibility.
+6. **Declare for your worst case**, not your typical case.
+
+## Security considerations
+
+Traders control `hookData` and can move any public state your hook reads before calling the router. If a trader can push your cost outside the envelope, they can report the violation, earn the bounty, and lose nothing because the swap is undone.
+
+## Limitations
+
+Custom-curve hooks (`beforeSwapReturnDelta`) cannot be registered at all: an honest custom curve could be framed by liquidity others add to the pool.
