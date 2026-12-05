@@ -1,0 +1,22 @@
+export const metadata = { title: "Threat model" };
+
+# Threat model
+
+Who can attack what, and how the design answers.
+
+| Threat | Answer |
+| --- | --- |
+| A hook takes more than it declared | Measured against the baseline; the swap is undone and the violation recorded |
+| A hook reverts or burns gas to avoid measurement | The swap fails; nothing is recorded, and the trader loses nothing |
+| A hook returns huge or malformed data | Return data is bounded (256 bytes) and never treated as evidence |
+| Someone frames an honest hook with a high-fee pool | Static fees above the hallmark are refused (D-020) |
+| Someone frames a custom curve by adding liquidity | Custom-curve hooks cannot register (D-023) |
+| An operator unbonds just before a report | The bond counts until withdrawable (D-021) |
+| A hook's code is replaced | Code hash checked on every swap |
+| Someone steals a pending report's bounty | Possible: the reporter field is not authenticated; first recorded wins (D-022) |
+| A trader chooses `hookData` or moves public state to push a hook past its bound | The hook is responsible; operators must cap input-dependent costs |
+| A hook moves the pool against the trader in `beforeSwap` | The hook is responsible (T-01) |
+| The parent ENS name expires | Names stop resolving; canonical checks reject forged names; funds unaffected |
+| A defect in `CurveMeter` | Would cause false violations; differential evidence is the mitigation |
+
+Reviews of these threats are in `docs/reviews` in the repository. All are internal.
