@@ -1,0 +1,23 @@
+export const metadata = { title: "ENS integration" };
+
+# ENS integration
+
+How hook names resolve through ENSv2.
+
+## Structure
+
+- The parent name (for example `assay.eth`) is registered with `AssayRegistry` as its owner.
+- `AssayRegistry` is the parent's subregistry; `AssayResolver` is its resolver and the resolver of every hook label.
+- The ENS Universal Resolver calls `getResolver` and `getSubregistry` on the registry, then `resolve` on `AssayResolver`.
+
+## Why the router does not use ENS
+
+The router reads the registry directly by hook address: about 16,300 gas, against about 114,700 for one Universal Resolver text lookup. ENS is for discovery and publication only, so an ENS problem never affects swaps or bonds.
+
+## Parent name renewal
+
+If the parent name expired, every hook name would stop resolving. After the 28-day grace period anyone could register the label and serve forged records, which only canonical checks reject. Mitigation: a long initial registration, and renewal that anyone can pay for through the ENS registrar. The maintainer renews when less than a year remains.
+
+## Status
+
+The ENS integration is tested on Sepolia forks. Assay is not deployed, so no Assay names exist on any network. DevStack uses local stand-ins.
