@@ -12,7 +12,7 @@ Single source of truth for frontend progress. Protocol status stays in `docs/STA
 | F2 Local stack | DONE (Claude Code, 2026-12-05) | See F2 evidence |
 | F3 Public site | DONE (Claude Code, 2026-12-05) | Budget criterion replaced by maintainer decision; see F3 evidence |
 | F4 Documentation | DONE (Claude Code, 2026-12-05) | 64 pages, search, previous and next links, link check; see F4 evidence |
-| F5 Application read paths | NOT STARTED | Fixture adapter first |
+| F5 Application read paths | DONE (Claude Code, 2026-12-05) | Against the fixture adapter; SDK integration is F7. See F5 evidence |
 | F6 Guarded swap | NOT STARTED | |
 | F7 SDK integration | BLOCKED on M4.2 (Cursor) | |
 | F8 Validation | NOT STARTED | |
@@ -91,6 +91,29 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 | Defect fixed | Text typed into search before hydration was ignored, which made the search test flaky; the field is now adopted on mount and the index loads whenever a query exists. Search tests then passed three repeated runs |
 | Dependencies | `remark-gfm` 4.0.1 (tables), pinned |
 
+## F5 evidence (2026-12-05)
+
+| Check | Result |
+|---|---|
+| Screens | `/app` (overview), `/app/hooks`, `/app/hooks/[address]`, `/app/activity`, `/app/reviews`. Read-only: no transactions, no wallet, no settle or operator actions. The application bar lists only built sections |
+| Boundary | Built only against `src/protocol/boundary.ts` (unchanged). `loadProtocol` imports the fixture adapter on demand, only when `NEXT_PUBLIC_ASSAY_DATA=fixture`; the `sdk` mode reports unavailable until F7. No protocol logic in the console: bounds, margins, guardability and permissions come from the adapter |
+| Data layer | `@tanstack/react-query` 5.108.2 (the read cache in `ARCHITECTURE.md`): no focus refetching, no polling, retries only for errors the SDK marks retryable, at most three |
+| Fixtures | `src/protocol/fixtures/`: every object carries `source: "fixture"`; synthetic addresses whose low bits match the listed permissions; eight hooks covering active, queued loosening, unbonding, registered, suspended with a frozen bond, changed code, retired, and revoked after three strikes. Unit tests check D-003 for every violation, every swap against the hallmark in force at its block, and vault totals against the events. Scenarios by `?fixture=`: `default`, `ens`, `empty`, `error`, `slow`, `no-review-resolver` (documented in `/docs/developers/local`) |
+| Labels | A persistent fixture banner (in the sticky header on desktop, pinned to the bottom edge on phones); every panel says "Fixture data, not read from a chain." instead of a block number; the fixture network is described as "not a chain" |
+| States | Unavailable (no adapter), loading (skeleton rows with a status sentence), empty, filtered-empty, error with retry, ENS unavailable, ENS with canonical check, no review resolver, unknown and malformed addresses, and per hook: suspended, frozen bond (settle date shown, settling stated as not available), unbonding, queued loosening, registered, changed code, retired, revoked |
+| Unit tests | 46 of 46 (adds 24: formatting, filter and sort, hook state selection, event wording, read errors, fixture integrity, scenarios) |
+| End to end | 136 of 136 across two builds: the six F4 sets on the default build, plus a check that every application screen shows the unavailable state and never requests fixtures; on the fixture build, six screens x 4 viewports x 2 themes (banner, read-at label, overflow, one `h1`, axe WCAG 2.2 AA, console errors), banner in view after scrolling on desktop and phone, hook filters and sorting, every hook state, unknown and malformed addresses, each scenario, activity filters and paging, current section marking |
+| JavaScript | `report:js` (both builds): shared 170.8 KB; application pages 17.4 to 19.7 KB page-specific; site 3.9 to 4.4 KB; docs 6.9 KB; all within 30 KB. Two on-demand chunks (10.4 KB, including the fixture adapter) are listed separately; the hook detail route is dynamic and not prerendered |
+| Visual inspection | Overview and hooks at 1440 and 390 px before the other screens, then all screens. Fixed: the application bar overflowed at 390 px (sections now take their own row on phones); hashes and labels wrapped mid-value; "1.0 ETH" style amounts; the fixture network was called a local chain; select labels included the selected option in their accessible name; at 320 px the focused skip link covered the wordmark (now in flow when focused), and the wordmark target is at least 24 px |
+
+## Boundary gaps for M4.2 (to coordinate with Cursor; the boundary is unchanged)
+
+- No signal for "no deployment on this network" (`ROUTES.md` lists it as a state). Proposal: `getNetwork()` resolves with a `deployed: false` network, or a typed error.
+- No signal that `listEvents` returned a partial range (rate limit mid-scan). Proposal: return `{ events, complete, toBlock }`.
+- No list of reviews: the reviews screen calls `getReviews` once per hook. Proposal: `listReviews()`.
+- `canonical` failure is per name, but a broken parent routing affects every name; the console shows it per hook as given.
+- Event timestamps are optional; the console shows blocks, and times only when present.
+
 ## Known issues and open points
 
 - The stacked demo table below 640 px uses `display: block` on table rows. Chromium keeps table semantics; WebKit may not. Verify in F8 (WebKit run) and add explicit roles if needed.
@@ -99,13 +122,21 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 - Documentation reflects the contracts at this commit. When a contract, parameter or decision changes, update the matching docs page; the link test does not detect content drift.
 - Without JavaScript, the collapsed menus stay closed below 960 px. Every destination is also linked from the footer.
 
-- `Readout` and `Address` primitives are deferred to F5, where they first have data to show; F1 built the others.
+- `Readout` and `AddressText` live in `src/features/ui.tsx` with the other application primitives (F5).
+- The end-to-end suite needs both builds: `pnpm build && pnpm build:fixture` before `pnpm e2e`.
 
 - The prototype renders found four fixes, applied in the tokens: faint grey is not used for text; control borders get a token; dark code blocks get a border; the network indicator is neutral.
 - `eth_simulateV1` availability is to be checked in F6 and F7 (`ARCHITECTURE.md` section 9).
 - The hero numbers are measured DevStack values, labeled as a local Anvil run. No invented example values remain on the site.
 
 ## Handoff
+
+### 2026-12-05, Claude Code (F5 done)
+
+- **Completed**: the read-only application against the fixture adapter: `src/protocol/fixtures/{data,index}.ts`, `src/protocol/index.ts` (`loadProtocol`), `src/features/` (data provider, errors, ui, overview, hooks list and detail, activity, reviews, fixture banner), five routes under `src/app/app`, `build:fixture` and `start:fixture`, two-build Playwright configuration, `tests/unit/app.test.ts`, `tests/e2e/app.spec.ts`.
+- **Remote**: `origin/main` was at `c353e1b` (the last F4 commit) when F5 started; local `main` was 0 behind. Verify again before any push.
+- **Next**: F6, the guarded swap workflow (wagmi, simulation, outcome panels), with the fixture adapter extended for previews only if the SDK is not ready. Raise the boundary gaps above with Cursor before F7.
+- **Resume**: read this file; from `console/`: `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:fixture`, `pnpm report:js`, then the e2e command in the F1 evidence. Fixture screens: `NEXT_PUBLIC_ASSAY_DATA=fixture pnpm dev`, then `/app`.
 
 ### 2026-12-05, Claude Code (F3 and F4 done)
 
