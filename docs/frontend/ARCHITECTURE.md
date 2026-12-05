@@ -1,15 +1,15 @@
 # Assay frontend: architecture
 
-Status: Stage 2 proposal, 2026-12-05. Depends on decisions FD-1 to FD-3 (`FEATURE_MATRIX.md` section 4).
+Status: Stage 2 proposal, 2026-12-05, revised the same day after the maintainer's decisions: the application is `console/` (FD-2), and the SDK is Cursor's M4.2, consumed only through `SDK_BOUNDARY.md` (FD-1). Where this file describes SDK internals, read them as requirements on M4.2, not as console code.
 
 ## 1. Shape
 
-One pnpm workspace at the repository root with two new packages:
+One pnpm workspace at the repository root:
 
 ```
 package.json, pnpm-workspace.yaml   workspace root (no code)
-sdk/                                @assay/sdk: protocol integration layer (plan 5.7)
-web/                                @assay/web: public site, application, documentation
+sdk/                                protocol integration layer (plan 5.7, M4.2, Cursor)
+console/                            public site, application, documentation (Claude Code)
 contracts/                          unchanged; ABIs come from contracts/out
 ```
 
@@ -34,25 +34,25 @@ Versions are pinned exactly at the foundation milestone (no ranges), choosing re
 | Data fetching and cache | TanStack Query (bundled with wagmi) | One cache for reads, logs and simulations, with explicit keys and invalidation. |
 | Styling | CSS custom properties (the tokens) and CSS Modules | Zero runtime. A single token file is the only place colors exist, which enforces `DESIGN_SYSTEM.md` section 4. |
 | Fonts | `next/font` with self-hosted Schibsted Grotesk, IBM Plex Sans and IBM Plex Mono | No runtime font request. |
-| Documentation content | MDX files in `web/content/docs`, compiled with `@next/mdx` | Content in the repository, reviewable in diffs. Custom components for callouts, the hallmark mark, readouts and code blocks. |
+| Documentation content | MDX pages in `console/src/app/docs`, compiled with `@next/mdx` | Content in the repository, reviewable in diffs. Custom components for callouts, the hallmark mark, readouts and code blocks. |
 | Documentation search | Build-time index of headings and paragraphs, searched client-side with MiniSearch | Searches the actual content, needs no service or account, and loads only on `/docs`. |
 | Tests | Vitest (sdk logic, components with Testing Library), Playwright with axe (journeys, viewports, accessibility) | `AGENTS.md` section 10; `TOOLING.md` section 5. |
 
 ## 3. Layers in the application
 
 ```
-web/src/app/            routes (server components by default)
-web/src/features/       hooks, swap, activity, reviews, operate: data hooks and feature components
-web/src/components/     primitives (Button, Field, Table, Status, Address, HallmarkMark, Readout, MeasurementScale, Callout)
-web/src/design/         tokens.css, typography, global styles
-web/src/config/         networks.ts: the only place networks and deployments are selected
+console/src/app/            routes (server components by default)
+console/src/features/       hooks, swap, activity, reviews, operate: data hooks and feature components
+console/src/components/     primitives (Button, Field, Table, Status, Address, HallmarkMark, Readout, MeasurementScale, Callout)
+console/src/design/         tokens.css, typography, global styles
+console/src/config/         networks.ts: the only place networks and deployments are selected
 sdk/src/                abis, addresses, registry, vault, router, resolver, logs, errors, bound math
 ```
 
 Rules:
 - **Components never call the chain.** Feature hooks call the SDK through TanStack Query, and components receive typed data.
 - **Wallet state and protocol data are separate.** The account and chain come from wagmi; protocol data is keyed by `chainId` and contract address and does not depend on the account, except for account-specific reads (allowance, balances, claimable bounty).
-- **No address in a component.** Addresses come from `sdk/src/addresses` through `web/src/config/networks.ts`.
+- **No address in a component.** Addresses come from the SDK through the boundary (`NetworkInfo.contracts`); the console holds none.
 
 ## 4. The SDK (`sdk/`, plan 5.7)
 
