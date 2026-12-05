@@ -1,0 +1,7 @@
+.sidebar { font-size: var(--text-small); }
+.section + .section { margin-top: var(--s-5); }
+.heading { font-weight: 600; color: var(--ink); margin-bottom: var(--s-2); }
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar a { display: block; padding: 5px var(--s-3); margin-left: -2px; border-left: 2px solid transparent; color: var(--ink-2); text-decoration: none; }
+.sidebar a:hover { color: var(--ink); border-left-color: var(--rule-strong); }
+.sidebar a[aria-current="page"] { color: var(--accent); border-left-color: var(--accent); font-weight: 500; }
