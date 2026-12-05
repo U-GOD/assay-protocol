@@ -15,6 +15,7 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Evidence: `docs/feasibility/G1-curvemeter.md`, `docs/feasibility/G3-ensv2.md`.
 
 - Amended 2026-12-04: the original text excluded custom-curve and aggregator hooks on the assumption that they fail the full-fill rule. The G2 suite showed that a custom curve that fully fills is measured against the pool's concentrated-liquidity baseline like any other hook (it executes within the envelope and is a violation outside it). Pools whose concentrated liquidity cannot fill the swap are non-conforming because the baseline itself is a partial fill.
+- Amended 2026-12-05: the previous amendment is superseded for custom curves by D-023. M2.6 review finding N-01 showed that a third party can add liquidity to move the baseline of a hook that prices from its own reserves, so custom-curve hooks (beforeSwapReturnDelta) cannot be registered in v1.
 
 ## D-002: Baseline definition
 
@@ -81,7 +82,7 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 ## D-011: Slashing requires a clean, complete measurement
 
 - Status: Accepted, 2026-12-04
-- Decision: A violation is recorded only when all of the following hold: single hop; hook status Active; code hash matches; baseline computed within caps with a full fill; the real swap returned normally with a full fill on the specified side; the envelope check in D-003 failed. Every other failure mode (hook revert, out of gas, cap exceeded, partial fill, unexpected state) aborts the swap without recording anything.
+- Decision: A violation is recorded only when all of the following hold: single hop; hook status Active (so its address passed the registration permission check, D-023); code hash matches; the pool's LP fee is dynamic or a static fee at most the hallmark's maximum (D-020); baseline computed within caps with a full fill; the real swap returned normally with a full fill on the specified side; the envelope check in D-003 failed. Every other failure mode (hook revert, out of gas, cap exceeded, partial fill, unexpected state) aborts the swap without recording anything.
 - Consequences: The router never interprets revert data from the hook or the PoolManager as evidence. Only the router's own measured frame can produce a violation result.
 
 ## D-012: Bond semantics
@@ -151,4 +152,11 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Status: Accepted, 2026-12-04 (M2.6 finding F-05).
 - Context: The bounty went to `msg.sender`, so contract callers might be unable to claim, and anyone resending a report took its bounty.
 - Decision: `GuardedSwap.reporter` names the bounty recipient (zero means the caller); `BondVault.claimTo(to)` lets a reporter be paid at another address. Bounty size and timing are unchanged.
-- Consequences: A copy of a report transaction pays the named reporter. A third party who learns from the public mempool that a hook cheats can still send its own independent report first; no on-chain mechanism prevents that, because the violation is reproducible by anyone (commit-reveal does not help: standing commitments can be kept for every active hook). Reporters who need protection should use private transaction submission.
+- Consequences: The `reporter` field is not authenticated; it only binds a byte-for-byte replay of the transaction. Anyone who sees a pending report can send the same swap with its own address in `reporter` (it needs no tokens, because the violation path settles nothing), and the first report recorded wins. No on-chain mechanism prevents that, because the violation is reproducible by anyone from public state (commit-reveal does not help: standing commitments can be kept for every active hook). Private transaction submission reduces exposure to the public mempool but guarantees nothing: it depends on the relay, and anyone may find the same violation independently. Bounties are first come, first served (M2.6 remediation review N-02).
+
+## D-023: v1 hook permission scope
+
+- Status: Accepted, 2026-12-05 (maintainer approval of decisions A, B and C in `docs/reviews/M2.6-N01-permission-analysis.md`; M2.6 remediation review finding N-01).
+- Context: A hook that prices swaps from its own reserves through beforeSwapReturnDelta replaces the pool's pricing, while the baseline is the pool's own concentrated-liquidity result. Anyone can add liquidity to any pool, so a third party can raise the baseline above an honest custom curve's quote and slash it, even in the operator's own pool. No hook design avoids this: a custom curve that refuses all pool liquidity makes every guarded swap non-conforming.
+- Decision: `AssayRegistry.register` rejects any hook address carrying Uniswap v4 permission bit 3 (beforeSwapReturnDelta), bit 1 (afterAddLiquidityReturnDelta) or bit 0 (afterRemoveLiquidityReturnDelta), with `UnsupportedHookPermissions(rejectedFlags)`, before writing any state. The PoolManager reads permissions only from these address bits, so they cannot change after deployment. All other permissions stay supported, in particular afterSwapReturnDelta (fee adjustments, the mechanism `maxExtraBps` describes; decision A) and beforeSwap without a return delta (dynamic-fee overrides and pre-swap actions; decision B). Bits 1 and 0 are never called in a guarded swap and are rejected only to fail closed (decision C).
+- Consequences: Custom-curve hooks receive no slashable assurance in v1. Without bit 3 the PoolManager always swaps the trader's full amount through the pool, so a hook can change the trader's result only through its LP fee, its own pre-swap actions (beforeSwap), or an afterSwap adjustment it chooses after seeing the pool's result. Operators of beforeSwap hooks are responsible for any pre-swap action that third parties can trigger (T-01). Supersedes the 2026-12-04 amendment to D-001 for custom curves.
