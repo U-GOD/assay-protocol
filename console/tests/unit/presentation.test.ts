@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatUnitsTruncated, groupDigits } from "@/components/format";
 import { formatPips } from "@/components/HallmarkMark";
 import { labelAnchor, scaleX } from "@/components/scale";
 import { slugify } from "@/components/slug";
@@ -49,5 +50,29 @@ describe("data mode", () => {
     expect(getProtocol("none")).toBeNull();
     expect(getProtocol("sdk")).toBeNull();
     expect(getProtocol("fixture")).toBeNull();
+  });
+});
+
+
+describe("formatUnitsTruncated", () => {
+  it("truncates instead of rounding", () => {
+    expect(formatUnitsTruncated(993513733403898155n, 18, 8)).toBe("0.99351373");
+    expect(formatUnitsTruncated(999999999999999999n, 18, 8)).toBe("0.99999999");
+  });
+  it("handles whole numbers, padding and negatives", () => {
+    expect(formatUnitsTruncated(1_000_000_000_000_000_000n, 18, 2)).toBe("1.00");
+    expect(formatUnitsTruncated(5n, 18, 4)).toBe("0.0000");
+    expect(formatUnitsTruncated(-1_500_000n, 6, 1)).toBe("-1.5");
+    expect(formatUnitsTruncated(42n, 0, 3)).toBe("42");
+  });
+  it("rejects invalid precision", () => {
+    expect(() => formatUnitsTruncated(1n, -1, 2)).toThrow(RangeError);
+  });
+});
+
+describe("groupDigits", () => {
+  it("groups in threes", () => {
+    expect(groupDigits("996503243133298050")).toBe("996,503,243,133,298,050");
+    expect(groupDigits("12")).toBe("12");
   });
 });
