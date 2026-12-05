@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Test} from "forge-std/Test.sol";
 import {AssayRegistry} from "../../src/registry/AssayRegistry.sol";
 import {BondVault} from "../../src/vault/BondVault.sol";
 import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
 import {IBondVault} from "../../src/interfaces/IBondVault.sol";
-import {OwnableHookStub} from "../utils/NamerStubs.sol";
+import {HookStubDeployer} from "../utils/HookStubDeployer.sol";
 
 /// @notice An operator contract that re-enters the vault when it receives ETH.
 contract ReentrantOperator {
@@ -82,7 +81,7 @@ contract ReentrantOperator {
 /// @title BondVault unit and adversarial tests (milestone M2.2; invariants I-6, I-10)
 /// @dev Times are computed from the constant T0, never read back from block.timestamp after vm.warp (via_ir rule in
 ///      docs/STATUS.md).
-contract BondVaultTest is Test {
+contract BondVaultTest is HookStubDeployer {
     uint256 internal constant T0 = 1_800_000_000;
     uint256 internal constant MIN_BOND = 0.05 ether;
 
@@ -99,7 +98,7 @@ contract BondVaultTest is Test {
         registry = new AssayRegistry(makeAddr("ethRegistry"));
         vault = new BondVault(registry, MIN_BOND);
         registry.initialize("assay", makeAddr("resolver"), router, address(vault));
-        hook = address(new OwnableHookStub(operator));
+        hook = _ownableStub(operator, 0);
         vm.prank(operator);
         registry.register("hook", hook, IAssayRegistry.Hallmark(3000, 0, 0, 0), address(0));
         vm.deal(operator, 100 ether);
@@ -478,7 +477,7 @@ contract BondVaultTest is Test {
 
     function _contractOperator(string memory label) internal returns (ReentrantOperator op, address h) {
         op = new ReentrantOperator();
-        h = address(new OwnableHookStub(address(op)));
+        h = _ownableStub(address(op), uint256(keccak256(bytes(label))));
         op.setUp(vault, h);
         op.register(registry, label);
         vm.deal(address(op), 10 ether);
