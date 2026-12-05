@@ -1,0 +1,12 @@
+export const metadata = { title: "Assumptions" };
+
+# Assumptions
+
+- The Uniswap v4 PoolManager behaves as its source at the pinned commit.
+- The ENSv2 contracts behave as observed; only names and records depend on them.
+- The deployer is honest during deployment and wiring, and has no power afterwards.
+- `CurveMeter` is correct within the supported scope and limits.
+- Someone renews the parent ENS name before its grace period ends.
+- Tokens follow standard ERC-20 transfer behavior.
+
+Hooks, tokens, traders, operators and reporters are otherwise untrusted.
