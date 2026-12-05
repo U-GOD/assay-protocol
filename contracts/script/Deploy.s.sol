@@ -352,7 +352,8 @@ library AssayDeployment {
 ///         never reads a private key. Without `--broadcast` every phase is a simulation. Broadcasting is the live
 ///         deployment (milestone M4.4) and needs the maintainer's approval.
 ///
-///         Environment:
+///         Environment (template: `.env.example` at the repository root; see docs/DEPLOYMENTS.md). Every required
+///         value has no default: a missing or malformed value stops the script before anything is signed.
 ///         - `DEPLOYER`: the signing address.
 ///         - `PARENT_LABEL`: the parent `.eth` label (Q-005).
 ///         - `PARENT_DURATION`: registration length in seconds (maintainer decision, D-025).
@@ -364,11 +365,26 @@ library AssayDeployment {
 ///         - `REVIEWERS`, `REVIEWER_IDS` (optional, comma-separated, same length).
 ///         - `DEPLOYMENT_FILE` (optional, default `deployments/sepolia.json`).
 ///
-///         1. `forge script script/Deploy.s.sol --sig "commit()" --rpc-url $SEPOLIA_RPC_URL --account <name>`
-///         2. after at least 60 s and within 1 day:
-///            `forge script script/Deploy.s.sol --sig "deployAndRegister()" --rpc-url $SEPOLIA_RPC_URL --account <name>`
-///         3. any time: `forge script script/Deploy.s.sol --sig "check()" --rpc-url $SEPOLIA_RPC_URL`
+///         0. any time, read-only, writes nothing: `forge script script/Deploy.s.sol --tc Deploy --sig "preflight()"
+///            --rpc-url $SEPOLIA_RPC_URL`
+///         1. `forge script script/Deploy.s.sol --tc Deploy --sig "commit()" --rpc-url $SEPOLIA_RPC_URL
+///            --account <name> --sender $DEPLOYER`
+///         2. after at least 60 s and within 1 day: the same with `--sig "deployAndRegister()"`
+///         3. any time: `forge script script/Deploy.s.sol --tc Deploy --sig "check()" --rpc-url $SEPOLIA_RPC_URL`
+///         Steps 1 and 2 are simulations unless `--broadcast` is added.
 contract Deploy is Script {
+    /// @notice Validates the environment and every external dependency without signing or writing anything.
+    ///         Returns the addresses a commit sent now would plan, and the registration price in MockUSDC units.
+    function preflight() external view returns (AssayDeployment.Plan memory p, uint256 price) {
+        AssayDeployment.Config memory c = config();
+        AssayDeployment.preflight(c);
+        p = AssayDeployment.plan(vm, c, vm.getNonce(c.deployer) + 1);
+        (uint256 base, uint256 premium) = IETHRegistrarDeploy(AssayDeployment.ETH_REGISTRAR).getRegisterPrice(
+            c.parentLabel, c.parentDuration, AssayDeployment.MOCK_USDC
+        );
+        price = base + premium;
+    }
+
     function commit() external returns (AssayDeployment.Plan memory) {
         return commitWith(config(), _file());
     }
@@ -414,7 +430,9 @@ contract Deploy is Script {
     function config() public view returns (AssayDeployment.Config memory c) {
         c.deployer = vm.envAddress("DEPLOYER");
         c.parentLabel = vm.envString("PARENT_LABEL");
-        c.parentDuration = uint64(vm.envUint("PARENT_DURATION"));
+        uint256 duration = vm.envUint("PARENT_DURATION");
+        if (duration > type(uint64).max) revert AssayDeployment.InvalidConfig("parentDuration");
+        c.parentDuration = uint64(duration);
         c.secret = vm.envBytes32("PARENT_SECRET");
         c.minBond = vm.envOr("MIN_BOND", uint256(0.05 ether));
         c.reviewAdmin = vm.envAddress("REVIEW_ADMIN");
