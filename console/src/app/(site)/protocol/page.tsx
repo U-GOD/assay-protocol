@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ArchitectureDiagram } from "@/components/ArchitectureDiagram";
 import site from "../site.module.css";
 
@@ -98,6 +99,28 @@ export default function ProtocolPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className={site.section} aria-labelledby="read-more">
+        <div className={site.sectionHead}>
+          <h2 id="read-more">In the documentation</h2>
+        </div>
+        <div className={`${site.body} ${site.prose}`}>
+          <ul>
+            <li>
+              <Link href="/docs/architecture/overview">Architecture overview</Link>
+            </li>
+            <li>
+              <Link href="/docs/architecture/contracts">Contracts and constructor parameters</Link>
+            </li>
+            <li>
+              <Link href="/docs/reference/parameters">Parameters</Link>
+            </li>
+            <li>
+              <Link href="/docs/developers/devstack">Run the contracts locally with DevStack</Link>
+            </li>
+          </ul>
         </div>
       </section>
     </div>
