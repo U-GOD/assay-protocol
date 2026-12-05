@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assay palette study</title>
+<!-- Design prototype for docs/frontend/DESIGN_SYSTEM.md. Not product code. Open with #a, #b or #c. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Schibsted+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root, [data-palette="a"] {
+  --bg: #f6f4ee; --surface: #fbfaf7; --sunken: #efece4;
+  --ink: #15181c; --ink-2: #3a4048; --slate: #5c6570; --faint: #8a9099;
+  --rule: #dcd8cd; --rule-strong: #b9b4a7;
+  --accent: #0d6a65; --accent-ink: #ffffff; --accent-weak: #d9ebe8;
+  --ok: #2c6a3c; --ok-weak: #e1eedf; --warn: #8a5a00; --warn-weak: #f4e8cf; --bad: #a13a29; --bad-weak: #f5e1dc;
+  --code-bg: #1b1e22; --code-ink: #e6e2d8;
+  --env: rgba(13,106,101,.12);
+}
+[data-palette="b"] {
+  --bg: #f1f2f0; --surface: #ffffff; --sunken: #e8eae8;
+  --ink: #181c21; --ink-2: #39414a; --slate: #58626d; --faint: #8b939c;
+  --rule: #d4d8db; --rule-strong: #aeb5bb;
+  --accent: #1c5a83; --accent-ink: #ffffff; --accent-weak: #dbe7f0;
+  --ok: #2b6a45; --ok-weak: #deede3; --warn: #8a5b00; --warn-weak: #f3e7cc; --bad: #a3352b; --bad-weak: #f6dfdc;
+  --code-bg: #171b20; --code-ink: #e3e7eb;
+  --env: rgba(28,90,131,.12);
+}
+[data-palette="c"] {
+  --bg: #111416; --surface: #171b1e; --sunken: #0c0e10;
+  --ink: #e8e4da; --ink-2: #c4c0b6; --slate: #969ca2; --faint: #6e757c;
+  --rule: #2a3034; --rule-strong: #434b51;
+  --accent: #6fb0a3; --accent-ink: #0c1412; --accent-weak: #1d2f2c;
+  --ok: #7fb98d; --ok-weak: #1b2a1f; --warn: #d6a54a; --warn-weak: #2c2416; --bad: #e07a68; --bad-weak: #33201c;
+  --code-bg: #0b0d0f; --code-ink: #e6e2d8;
+  --env: rgba(111,176,163,.16);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 "IBM Plex Sans", system-ui, sans-serif; font-feature-settings: "tnum" 0; }
+h1, h2, h3, h4 { font-family: "Schibsted Grotesk", system-ui, sans-serif; color: var(--ink); margin: 0; letter-spacing: -0.01em; }
+p { margin: 0; }
+a { color: var(--accent); text-underline-offset: 3px; }
+.mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .9em; }
+.num { font-variant-numeric: tabular-nums; }
+.study-label { font-size: 13px; color: var(--slate); padding: 14px 32px; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; }
+.frame { border-bottom: 6px solid var(--sunken); }
+.frame-name { font-size: 13px; color: var(--faint); padding: 10px 32px 0; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 48px; }
+
+/* Wordmark */
+.wordmark { display: inline-flex; align-items: center; gap: 10px; font: 700 20px/1 "Schibsted Grotesk", sans-serif; color: var(--ink); text-decoration: none; }
+.wordmark svg { display: block; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 4px; font: 500 15px/1 "IBM Plex Sans", sans-serif; text-decoration: none; border: 1px solid transparent; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-secondary { border-color: var(--rule-strong); color: var(--ink); background: transparent; }
+
+/* Public site */
+.site-nav { display: flex; align-items: center; justify-content: space-between; height: 72px; border-bottom: 1px solid var(--rule); }
+.site-nav nav { display: flex; gap: 32px; font-size: 15px; }
+.site-nav nav a { color: var(--ink-2); text-decoration: none; }
+.hero { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; padding: 88px 0 96px; align-items: start; }
+.hero h1 { font-size: 56px; line-height: 1.04; font-weight: 600; letter-spacing: -0.025em; max-width: 9.5em; }
+.hero .lede { font-size: 19px; line-height: 1.55; color: var(--ink-2); margin-top: 28px; max-width: 30em; }
+.hero .actions { display: flex; gap: 12px; margin-top: 36px; }
+.figure { border-top: 2px solid var(--ink); padding-top: 18px; }
+.figure-head { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
+.figure-head h2 { font-size: 17px; font-weight: 600; }
+.figure-head span { font-size: 13px; color: var(--slate); }
+.figure svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+.figure svg text { font-family: "IBM Plex Sans", sans-serif; }
+.figure svg .m { font-family: "IBM Plex Mono", monospace; }
+.figure-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; border-top: 1px solid var(--rule); padding-top: 14px; margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+.figure-foot b { color: var(--ink); font-weight: 600; }
+
+/* Hallmark mark: the declaration, always outlined, never filled */
+.hallmark { display: inline-flex; align-items: stretch; border: 1.5px solid var(--ink); border-radius: 2px; font: 500 13px/1 "IBM Plex Mono", monospace; color: var(--ink); background: var(--surface); }
+.hallmark > span { padding: 7px 10px; display: flex; align-items: center; gap: 6px; }
+.hallmark > span + span { border-left: 1px solid var(--rule-strong); }
+.hallmark .k { color: var(--slate); font-family: "IBM Plex Sans", sans-serif; font-weight: 400; }
+
+/* Status: square marker plus word */
+.status { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; font-size: 14px; }
+.status::before { content: ""; width: 9px; height: 9px; background: currentColor; }
+.s-active { color: var(--ok); } .s-suspended { color: var(--bad); } .s-registered { color: var(--slate); } .s-warn { color: var(--warn); }
+
+/* Application */
+.app-bar { display: flex; align-items: center; height: 56px; gap: 40px; border-bottom: 1px solid var(--rule); background: var(--surface); padding: 0 32px; }
+.app-bar nav { display: flex; gap: 4px; flex: 1; }
+.app-bar nav a { padding: 8px 12px; border-radius: 4px; color: var(--ink-2); text-decoration: none; font-size: 15px; }
+.app-bar nav a[aria-current] { color: var(--ink); background: var(--sunken); font-weight: 500; }
+.net { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--slate); }
+.acct { border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; color: var(--ink); }
+.app-body { display: grid; grid-template-columns: 1fr 380px; gap: 40px; padding: 36px 32px 48px; max-width: 1320px; margin: 0 auto; }
+.crumbs { font-size: 14px; color: var(--slate); }
+.hook-head { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px 20px; }
+.hook-head h1 { font-size: 32px; font-weight: 600; }
+.idline { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14px; color: var(--ink-2); }
+.idline .ok { color: var(--ok); }
+.section { margin-top: 32px; }
+.section h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
+.result { border: 1px solid var(--rule); border-left: 4px solid var(--bad); background: var(--surface); border-radius: 4px; padding: 20px 24px; }
+.result h3 { font-size: 18px; font-weight: 600; }
+.result > p { color: var(--ink-2); margin-top: 6px; }
+.cmp { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; }
+.cmp th { text-align: left; font-weight: 500; color: var(--slate); padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.cmp td { padding: 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.cmp td:last-child, .cmp th:last-child { text-align: right; }
+.cmp .src { color: var(--slate); font-size: 13px; }
+.cmp .bad { color: var(--bad); font-weight: 500; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 18px; border-top: 1px solid var(--rule); }
+.facts div { padding: 12px 16px 0 0; font-size: 14px; }
+.facts dt { color: var(--slate); font-size: 13px; }
+.facts dd { margin: 4px 0 0; color: var(--ink); }
+table.log { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.log th { text-align: left; font-weight: 500; color: var(--slate); padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule-strong); }
+table.log td { padding: 11px 12px 11px 0; border-bottom: 1px solid var(--rule); }
+.side { border-left: 1px solid var(--rule); padding-left: 32px; }
+.side h2 { font-size: 15px; font-weight: 600; }
+.kv { margin-top: 10px; font-size: 14px; }
+.kv div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--rule); gap: 16px; }
+.kv span:first-child { color: var(--slate); }
+.note { margin-top: 16px; font-size: 13px; color: var(--slate); line-height: 1.5; }
+.callout-warn { margin-top: 20px; padding: 12px 14px; background: var(--warn-weak); color: var(--ink); border-radius: 4px; font-size: 14px; }
+.callout-warn b { color: var(--warn); }
+
+/* Documentation */
+.docs-bar { display: flex; align-items: center; gap: 28px; height: 60px; padding: 0 32px; border-bottom: 1px solid var(--rule); }
+.docs-bar .sect { color: var(--slate); font-size: 15px; border-left: 1px solid var(--rule); padding-left: 20px; }
+.search { margin-left: auto; width: 320px; height: 36px; border: 1px solid var(--rule-strong); border-radius: 4px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; color: var(--faint); font-size: 14px; background: var(--surface); }
+.search kbd { font: 12px "IBM Plex Mono", monospace; color: var(--slate); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; }
+.docs { display: grid; grid-template-columns: 250px minmax(0, 720px) 220px; gap: 56px; padding: 0 32px; max-width: 1400px; margin: 0 auto; }
+.docs-side { padding: 32px 0; font-size: 14px; border-right: 1px solid var(--rule); }
+.docs-side h4 { font: 600 13px/1.3 "IBM Plex Sans", sans-serif; color: var(--ink); margin: 22px 0 8px; }
+.docs-side h4:first-child { margin-top: 0; }
+.docs-side a { display: block; padding: 5px 12px; color: var(--ink-2); text-decoration: none; border-left: 2px solid transparent; margin-left: -2px; }
+.docs-side a[aria-current] { color: var(--accent); border-left-color: var(--accent); font-weight: 500; }
+article { padding: 40px 0 64px; }
+article .crumbs { margin-bottom: 14px; }
+article h1 { font-size: 38px; font-weight: 600; line-height: 1.12; }
+article .lead { font-size: 18px; color: var(--ink-2); margin-top: 14px; }
+article h2 { font-size: 24px; font-weight: 600; margin: 40px 0 12px; }
+article p { margin-top: 14px; color: var(--ink-2); max-width: 68ch; }
+article p code, li code { font: 0.88em "IBM Plex Mono", monospace; background: var(--sunken); padding: 1px 5px; border-radius: 3px; color: var(--ink); }
+pre { margin: 20px 0 0; background: var(--code-bg); color: var(--code-ink); border-radius: 4px; padding: 18px 20px; font: 14px/1.65 "IBM Plex Mono", monospace; overflow-x: auto; position: relative; }
+pre .c { color: #8b949c; }
+pre .copy { position: absolute; top: 10px; right: 12px; font: 12px "IBM Plex Sans", sans-serif; color: #b9bec4; border: 1px solid #3a4148; border-radius: 3px; padding: 3px 8px; }
+.admon { margin-top: 24px; border-left: 3px solid var(--warn); padding: 4px 0 4px 16px; }
+.admon b { display: block; font-size: 14px; color: var(--warn); }
+.admon p { margin-top: 4px; }
+.toc { padding: 44px 0; font-size: 13px; }
+.toc b { font-weight: 600; color: var(--ink); display: block; margin-bottom: 8px; }
+.toc a { display: block; color: var(--slate); text-decoration: none; padding: 4px 0; }
+.toc a[aria-current] { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="study-label"><span id="pname">Palette</span><span>Assay design prototype. Example values, not live data.</span></div>
+
+<!-- 1. Public site -->
+<div class="frame">
+<div class="frame-name">Public site, home</div>
+<div class="wrap">
+  <header class="site-nav">
+    <a class="wordmark" href="#"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 1h14l3 3v14l-3 3H4l-3-3V4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 15.5 11 5l5 10.5M7.8 12h6.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>Assay</a>
+    <nav><a href="#">Protocol</a><a href="#">How it works</a><a href="#">Security</a><a href="#">Documentation</a></nav>
+    <a class="btn btn-primary" href="#">Open the app</a>
+  </header>
+  <section class="hero">
+    <div>
+      <h1>On-chain execution assurance for Uniswap v4.</h1>
+      <p class="lede">A hook declares the most it may cost a trader. Assay computes the pool's own result before every guarded swap and checks the real one against that declaration. A swap that breaks it does not settle, and the breach is recorded on-chain.</p>
+      <div class="actions"><a class="btn btn-primary" href="#">Open the app</a><a class="btn btn-secondary" href="#">Read the documentation</a></div>
+    </div>
+    <figure class="figure" style="margin:0">
+      <div class="figure-head"><h2>One guarded swap, two hooks</h2><span>Exact input, 2,500 USDC for WETH. Example values.</span></div>
+      <svg viewBox="0 0 680 250" role="img" aria-label="Output scale. Baseline 0.81342716 WETH; bound 0.81098688 WETH; hook A delivers 0.81261373 and settles; hook B delivers 0.80732646, below the bound, and is reverted and recorded.">
+        <rect x="392" y="56" width="172.3" height="96" fill="var(--env)"/>
+        <line x1="40" y1="152" x2="640" y2="152" stroke="var(--ink)" stroke-width="1.5"/>
+        <g stroke="var(--rule-strong)"><line x1="40" y1="152" x2="40" y2="160"/><line x1="181" y1="152" x2="181" y2="158"/><line x1="322" y1="152" x2="322" y2="158"/><line x1="463" y1="152" x2="463" y2="158"/><line x1="604" y1="152" x2="604" y2="158"/></g>
+        <g font-size="11" fill="var(--faint)" class="m" text-anchor="middle"><text x="40" y="176">0.8060</text><text x="181" y="176">0.8080</text><text x="322" y="176">0.8100</text><text x="463" y="176">0.8120</text><text x="604" y="176">0.8140</text></g>
+        <line x1="564.3" y1="40" x2="564.3" y2="152" stroke="var(--ink)" stroke-width="2"/>
+        <text x="564.3" y="30" font-size="13" fill="var(--ink)" text-anchor="middle" font-weight="500">Baseline</text>
+        <line x1="392" y1="40" x2="392" y2="152" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="392" y="30" font-size="13" fill="var(--accent)" text-anchor="middle" font-weight="500">Bound, 30 bp below</text>
+        <text x="478" y="74" font-size="12" fill="var(--accent)" text-anchor="middle">Declared envelope</text>
+        <circle cx="506.9" cy="118" r="6" fill="var(--ok)"/><line x1="506.9" y1="124" x2="506.9" y2="152" stroke="var(--ok)" stroke-width="1.5"/>
+        <text x="500" y="106" font-size="12" fill="var(--ok)" text-anchor="end" font-weight="500">Hook A</text>
+        <rect x="127.6" y="112" width="12" height="12" fill="var(--bad)"/><line x1="133.6" y1="124" x2="133.6" y2="152" stroke="var(--bad)" stroke-width="1.5"/>
+        <text x="146" y="122" font-size="12" fill="var(--bad)" font-weight="500">Hook B</text>
+        <text x="340" y="214" font-size="12" fill="var(--slate)" text-anchor="middle">WETH delivered to the trader</text>
+      </svg>
+      <div class="figure-foot">
+        <p><b>Hook A</b> delivers <span class="mono num">0.81261373</span>, inside the envelope. The swap settles.</p>
+        <p><b>Hook B</b> delivers <span class="mono num">0.80732646</span>, 45 bp past the bound. The swap is undone and the violation is recorded.</p>
+      </div>
+    </figure>
+  </section>
+</div>
+</div>
+
+<!-- 2. Application -->
+<div class="frame">
+<div class="frame-name">Application, hook detail after a guarded swap</div>
+<header class="app-bar">
+  <a class="wordmark" href="#"><svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 1h14l3 3v14l-3 3H4l-3-3V4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 15.5 11 5l5 10.5M7.8 12h6.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>Assay</a>
+  <nav><a href="#">Overview</a><a href="#" aria-current="page">Hooks</a><a href="#">Swap</a><a href="#">Activity</a><a href="#">Reviews</a></nav>
+  <div class="net"><span class="status s-active">Anvil, chain 31337</span><span class="acct mono">0x3f1c…a92e</span></div>
+</header>
+<div class="app-body">
+  <main>
+    <div class="crumbs">Hooks / bait.assay.eth</div>
+    <div class="hook-head"><h1>bait.assay.eth</h1><span class="status s-suspended">Suspended</span><span style="color:var(--slate);font-size:14px">Strike 1 of 3</span></div>
+    <div class="idline"><span>Hook <span class="mono">0x5e2b…0044</span></span><span>Operator <span class="mono">0x91d0…37b1</span></span><span class="ok">Canonical name, checked on-chain</span></div>
+    <div class="section">
+      <h2>Declared hallmark</h2>
+      <span class="hallmark"><span>v2</span><span><span class="k">LP fee</span>≤ 0.30%</span><span><span class="k">0 to 1</span>≤ 30 bp</span><span><span class="k">1 to 0</span>≤ 30 bp</span></span>
+    </div>
+    <div class="section">
+      <h2>Your guarded swap</h2>
+      <div class="result">
+        <h3>Violation recorded</h3>
+        <p>The hook took more than its hallmark allows. The swap was undone, no tokens moved, and the hook is now suspended.</p>
+        <table class="cmp">
+          <thead><tr><th>Exact input, 2,500 USDC for WETH</th><th>Source</th><th>WETH</th></tr></thead>
+          <tbody>
+            <tr><td>Baseline</td><td class="src">CurveMeter, pool curve at 0.30%</td><td class="mono num">0.81342716</td></tr>
+            <tr><td>Bound</td><td class="src">Baseline less 30 bp, rounded down</td><td class="mono num">0.81098688</td></tr>
+            <tr><td>Delivered by the hook</td><td class="src">Measured in the swap</td><td class="mono num bad">0.80732646</td></tr>
+            <tr><td>Shortfall against the bound</td><td class="src">45 bp of the baseline</td><td class="mono num bad">0.00366042</td></tr>
+          </tbody>
+        </table>
+        <dl class="facts">
+          <div><dt>Tokens moved</dt><dd>None</dd></div>
+          <div><dt>Bounty recipient</dt><dd class="mono">0x3f1c…a92e (you)</dd></div>
+          <div><dt>Bond</dt><dd>0.50 ETH frozen, settle after 1 day</dd></div>
+        </dl>
+      </div>
+    </div>
+    <div class="section">
+      <h2>History</h2>
+      <table class="log">
+        <thead><tr><th>Event</th><th>Detail</th><th>Block</th><th>Transaction</th></tr></thead>
+        <tbody>
+          <tr><td><span class="status s-suspended">Violation recorded</span></td><td>Delivered 0.80732646, bound 0.81098688</td><td class="mono num">1,284</td><td class="mono">0x8c41…e07d</td></tr>
+          <tr><td><span class="status s-active">Guarded swap</span></td><td>1,000 USDC in, 0.32504529 WETH out</td><td class="mono num">1,271</td><td class="mono">0x2a9f…41c3</td></tr>
+          <tr><td><span class="status s-registered">Activated</span></td><td>Bond 0.50 ETH</td><td class="mono num">1,203</td><td class="mono">0x77e0…b512</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+  <aside class="side">
+    <h2>Guard check</h2>
+    <div class="kv">
+      <div><span>Status</span><span class="status s-suspended">Suspended</span></div>
+      <div><span>Code hash</span><span>Matches</span></div>
+      <div><span>Bond</span><span>Frozen</span></div>
+      <div><span>Guardable</span><span>No</span></div>
+    </div>
+    <p class="note">The router accepts a hook only when it is Active, its code hash matches the registered one and its bond counts. This is the same check, read from the registry.</p>
+    <div class="callout-warn"><b>Not a violation</b> Reverts, out of gas, partial fills, meter caps and pools with a static fee above the hallmark record nothing against the hook.</div>
+  </aside>
+</div>
+</div>
+
+<!-- 3. Documentation -->
+<div class="frame">
+<div class="frame-name">Documentation, concept page</div>
+<header class="docs-bar">
+  <a class="wordmark" href="#"><svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 1h14l3 3v14l-3 3H4l-3-3V4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 15.5 11 5l5 10.5M7.8 12h6.4" fill="none" stroke="currentColor" stroke-width="2"/></svg>Assay</a>
+  <span class="sect">Documentation</span>
+  <div class="search"><span>Search the documentation</span><kbd>/</kbd></div>
+</header>
+<div class="docs">
+  <nav class="docs-side">
+    <h4>Getting started</h4><a href="#">Introduction</a><a href="#">Core concepts</a><a href="#">Quickstart</a><a href="#">Limitations</a>
+    <h4>Protocol concepts</h4><a href="#">Hook identity</a><a href="#">Hallmarks</a><a href="#">Baseline</a><a href="#" aria-current="page">Execution measurement</a><a href="#">Violations</a><a href="#">Bonds</a>
+    <h4>Architecture</h4><a href="#">System overview</a><a href="#">AssayRouter</a><a href="#">CurveMeter</a>
+  </nav>
+  <article>
+    <div class="crumbs">Protocol concepts / Execution measurement</div>
+    <h1>Execution measurement</h1>
+    <p class="lead">How the router decides whether a hook stayed within its hallmark.</p>
+    <h2>The bound</h2>
+    <p>A full fill always spends or receives exactly <code>amountSpecified</code> on the specified side, so every effect of the hook lands on the other side. The router compares that side with a bound derived from the baseline and the hallmark's <code>maxExtraBps</code> for the swap direction.</p>
+<pre><span class="copy">Copy</span><span class="c">// Exact input: the trader must receive at least</span>
+bound = floor(baselineOut * (10_000 - maxExtraBps) / 10_000)
+
+<span class="c">// Exact output: the trader may pay at most</span>
+bound = ceil(baselineIn * (10_000 + maxExtraBps) / 10_000)</pre>
+    <p>Rounding favors the hook by at most one unit, so rounding alone can never produce a violation.</p>
+    <div class="admon"><b>Measurement failure is not a violation</b><p>If the baseline cannot fill within the meter caps, or the swap reverts, the router refuses the swap as non-conforming and records nothing.</p></div>
+  </article>
+  <aside class="toc"><b>On this page</b><a href="#" aria-current="true">The bound</a><a href="#">What is measured</a><a href="#">Non-conforming outcomes</a><a href="#">Evidence</a></aside>
+</div>
+</div>
+<script>
+  const names = { a: "A. Ivory and verdigris (warm light)", b: "B. Graphite and petrol (cool light)", c: "C. Basalt and patina (dark)" };
+  const p = (location.hash || "#a").slice(1);
+  document.documentElement.dataset.palette = names[p] ? p : "a";
+  document.getElementById("pname").textContent = "Palette " + (names[p] || names.a);
+</script>
+</body>
+</html>
