@@ -4,6 +4,7 @@ pragma solidity 0.8.26;
 import {IAssayRegistry} from "../interfaces/IAssayRegistry.sol";
 import {IBondVault} from "../interfaces/IBondVault.sol";
 import {IENSv2Registry} from "../interfaces/IENSv2Registry.sol";
+import {Hooks} from "v4-core/src/libraries/Hooks.sol";
 
 /// @dev Interfaces used by the ENSv2 namer rule (AccountNamerLib at contracts-v2 0f10caf).
 interface IOwnableOwner {
@@ -21,7 +22,8 @@ interface IContractNamer {
 /// @dev Specification: docs/IMPLEMENTATION_PLAN.md sections 3.1, 3.2, 3.6 and 5.2.
 ///      Decisions: D-006 (minimal IRegistry, hook names are leaves), D-007 (explicit status, never a null resolver),
 ///      D-009 (the parent token is held here), D-010 (namer binding, fixed operator, code hash pin), D-016 (hallmarks).
-///      Invariants: I-6, I-7, I-8, I-11, I-12, I-14.
+///      D-023 (v1 hook scope: no custom-curve or liquidity return-delta permissions).
+///      Invariants: I-6, I-7, I-8, I-11, I-12, I-14, I-17.
 ///      There is no administrator. The deployer can only call `initialize`, once.
 contract AssayRegistry is IAssayRegistry, IENSv2Registry {
     uint64 public constant HALLMARK_TIMELOCK = 2 days;
@@ -29,6 +31,13 @@ contract AssayRegistry is IAssayRegistry, IENSv2Registry {
     uint8 public constant MAX_STRIKES = 3;
     uint24 internal constant MAX_LP_FEE = 1_000_000;
     uint16 internal constant MAX_BPS = 10_000;
+
+    /// @notice Uniswap v4 permission bits a registrable hook address must not carry (D-023, M2.6 finding N-01).
+    ///         beforeSwapReturnDelta lets a hook price the swap itself instead of the pool, so the hook-free baseline
+    ///         would be controlled by whoever adds liquidity; the liquidity return deltas are custom accounting that
+    ///         v1 assurance does not need. The PoolManager reads permissions only from these address bits.
+    uint160 public constant REJECTED_HOOK_FLAGS = Hooks.BEFORE_SWAP_RETURNS_DELTA_FLAG
+        | Hooks.AFTER_ADD_LIQUIDITY_RETURNS_DELTA_FLAG | Hooks.AFTER_REMOVE_LIQUIDITY_RETURNS_DELTA_FLAG;
 
     /// @notice The ENSv2 `.eth` registry that holds the parent name.
     address public immutable ethRegistry;
@@ -81,6 +90,8 @@ contract AssayRegistry is IAssayRegistry, IENSv2Registry {
         external
     {
         if (!initialized) revert NotInitialized();
+        uint160 rejected = uint160(hook) & REJECTED_HOOK_FLAGS;
+        if (rejected != 0) revert UnsupportedHookPermissions(rejected);
         _checkLabel(label);
         bytes32 labelHash = keccak256(bytes(label));
         if (hookOfLabel[labelHash] != address(0)) revert LabelTaken();
