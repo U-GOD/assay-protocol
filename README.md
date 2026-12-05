@@ -2,7 +2,7 @@
 
 Assay measures Uniswap v4 hook behavior against declared bounds. A hook operator publishes a bound (a "hallmark") under an ENSv2 name and backs it with a bond. Swaps routed through Assay are compared, in the same transaction, against an exact hook-free baseline computed from the pool's own state. A swap that stays within the bound settles. A swap that breaks it does not settle, and the breach is recorded on-chain as a violation, without an oracle or committee.
 
-Status: early implementation. `CurveMeter`, `AssayRegistry`, `BondVault` and `AssayRouter` are implemented and tested, including the router's adversarial gate (G2), meter equivalence with the deployed Sepolia PoolManager (G4), and the full lifecycle with the real contracts. `AssayResolver` is specified in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) but not yet implemented. Nothing is deployed. See [Current implementation status](#17-current-implementation-status).
+Status: early implementation. `CurveMeter`, `AssayRegistry`, `BondVault` and `AssayRouter` are implemented and tested, including the router's adversarial gate (G2), meter equivalence with the deployed Sepolia PoolManager (G4), and the full lifecycle with the real contracts. `AssayResolver` is implemented and tested, including through the live ENSv2 Universal Resolver on a Sepolia fork. Nothing is deployed. See [Current implementation status](#17-current-implementation-status).
 
 ## Contents
 
@@ -46,7 +46,7 @@ For v1 (single-hop swaps on ERC-20 pairs):
 1. Compute an exact hook-free baseline for a swap from PoolManager state (implemented: `CurveMeter`).
 2. Execute guarded swaps whose trader cost is within the declared envelope, or revert (implemented).
 3. Record violations only from clean, complete measurements, so a hook is never slashed for measurement noise, its own reverts or gas use, partial fills, or a pool's static LP fee above its hallmark (implemented). Custom-curve hooks (`beforeSwapReturnDelta`) cannot register, because third-party liquidity could frame them (D-023). A hook remains responsible for its behavior in every pool that uses it, for every `hookData` a trader can pass, and for any action it takes before a swap; see [`docs/OPERATORS.md`](docs/OPERATORS.md).
-4. Publish each hook's identity, hallmark and status through ENSv2, with an explicit suspended status (specified; integration validated on a Sepolia fork).
+4. Publish each hook's identity, hallmark and status through ENSv2, with an explicit suspended status (implemented; tested through the live Universal Resolver on a Sepolia fork).
 5. Back hallmarks with operator bonds that fund capped bounties for reporters and are otherwise burned (implemented; burned ETH stays locked in the vault until Q-009 is decided).
 
 Non-goals: protecting swaps that do not go through the Assay router, multi-hop routes, native ETH pairs, upgradeable contracts, and governance.
@@ -67,10 +67,10 @@ Non-goals: protecting swaps that do not go through the Assay router, multi-hop r
 |---|---|---|
 | `CurveMeter` | Library: exact hook-free baseline from PoolManager state via `extsload` | Implemented and tested |
 | `AssayRouter` | Guarded execution, measured inner frame, envelope check, settlement, violation reporting | Implemented and tested (G2 passed) |
-| `AssayRegistry` | Hook binding, operator, pinned code hash, hallmarks with timelock, status; ENSv2 `IRegistry` for hook names | Implemented and tested; ENS behavior validated on a fork with the spike |
+| `AssayRegistry` | Hook binding, operator, pinned code hash, hallmarks with timelock, status; ENSv2 `IRegistry` for hook names | Implemented and tested, including on a Sepolia fork |
 | `BondVault` | Native ETH bonds, unbonding, freezing, bounty accounting, burn | Implemented and tested |
-| `AssayResolver` | ENSIP-10 resolver serving records computed from registry state | Specified; spike validated on a fork |
-| Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Specified; validated on a fork |
+| `AssayResolver` | ENSIP-10 resolver serving records computed from registry and vault state | Implemented and tested, including on a Sepolia fork |
+| Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Forwarding tested on a fork; setup script not written (M3.2) |
 | SDK, indexer, agents | TypeScript tooling and agents built on the contracts | Planned |
 
 ## 6. Detailed architecture
@@ -87,7 +87,7 @@ Full specification: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
 
 ## 7. Architecture diagram
 
-`AssayResolver` in this diagram is specified, not yet implemented; the other Assay contracts are implemented.
+All Assay contracts in this diagram are implemented.
 
 ```mermaid
 flowchart LR
@@ -179,7 +179,7 @@ A bond counts toward `isBonded` in `Bonded` and `Unbonding`, and stops counting 
 
 ## 10. ENS identity and suspension flow
 
-The ENS integration was validated end to end on a Sepolia fork with spike contracts (G3, [`docs/feasibility/G3-ensv2.md`](docs/feasibility/G3-ensv2.md)). The production contracts are not yet implemented.
+The ENS integration was first validated with spike contracts (G3, [`docs/feasibility/G3-ensv2.md`](docs/feasibility/G3-ensv2.md)). The production `AssayRegistry` and `AssayResolver` are tested through the live Universal Resolver on a Sepolia fork, with violations recorded by the production router on the deployed PoolManager (`contracts/test/fork/AssayEns.fork.t.sol`).
 
 ```mermaid
 sequenceDiagram
@@ -201,7 +201,10 @@ sequenceDiagram
 Design points confirmed on the fork:
 
 - A suspended hook keeps its resolver and publishes `assay.status = suspended` with no hallmark. Removing the resolver instead would make the Universal Resolver fall back to the parent's resolver, which was shown to leak a stale `active` status.
-- Anyone can publish a name with fake `assay.*` text records elsewhere. Clients must check that `UniversalHelper.findParentRegistry(name)` is the Assay registry and that the registry's binding agrees with the name's address. The SDK will provide this check.
+- Records for `<label>.<parent>.eth`: `addr` (the hook), and text keys `assay.status` (`registered`, `active`, `suspended`, `revoked`), `assay.hallmark` and `assay.pending` (only while Active), `assay.guardable`, `assay.hook`, `assay.operator`, `assay.codehash`, `assay.strikes`, `assay.bond`, `assay.revocation` (`retired` or `violations`), and ENSIP-24 `data(assay.hallmark)`. All are computed when read; nobody can write them (D-024).
+- `assay.guardable` is `true` only when the router would accept the hook (Active, matching code, bond counting). A hook can read `active` while its bond is already withdrawable; decide on `assay.guardable`.
+- Other text keys (for example agent records) are forwarded to a resolver the operator chooses. Keys starting with `assay.`, in any casing, are never forwarded; failures and malformed answers become empty values.
+- Anyone can publish a name with fake `assay.*` text records elsewhere. Clients must check the name: `AssayResolver.canonicalHook(name)` returns the hook only for a bound name under the Assay parent while the live `.eth` registry routes that parent to Assay; off-chain, `UniversalHelper.findParentRegistry(name)` must be the Assay registry and the registry's binding must agree with the name's address.
 - Labels are first come, first served (decision D-019). A label such as `uniswap.assay.eth` is not proof of affiliation with anyone. The identity of a hook is its full name together with its registered hook address.
 - Reviewers can be given write access to exactly one record key each (`assay.review.<id>`) on a shared `PermissionedResolver` instance.
 
@@ -210,7 +213,7 @@ Design points confirmed on the fork:
 - The guarantee applies only to swaps executed through `AssayRouter`. A hook can behave differently on other execution paths.
 - The baseline is only as correct as `CurveMeter`. A meter defect could cause a false violation; mitigations are the differential evidence, a planned equivalence test against the deployed Sepolia PoolManager, and an optional fault-proof milestone.
 - The ENSv2 Sepolia deployment has changed before. Addresses are pinned with code hashes in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) and must be re-checked before use.
-- The parent ENS name is held by a contract; how it is renewed is an open question (Q-002).
+- The parent ENS name is held by a contract; how it is renewed is an open question (Q-002). On a fork, an expired parent stops every hook name from resolving, and about 28 days later anyone can register the label again and serve forged records under the same names. Canonical checks reject them; clients that skip the check do not. Renewal must be settled before deployment.
 - Anyone can create a Uniswap v4 pool that uses a registered hook, and traders choose `hookData`. The router refuses pools whose static LP fee exceeds the hallmark, but it measures everything else the hook does in any pool with any `hookData`. Operators must restrict unsupported pools in `beforeInitialize` and cap every input-dependent cost (fees from `hookData`, oracles, volatility, public configuration) inside the hallmark. Otherwise a third party can cause a violation and earn the bounty. See [`docs/OPERATORS.md`](docs/OPERATORS.md).
 - A report transaction is public, and its `reporter` field is not authenticated. Anyone who sees it pending can send the same swap naming itself as reporter, at no token cost, and the first report recorded wins; only a byte-for-byte replay still pays the original reporter. Private transaction submission reduces exposure to the public mempool but does not guarantee the bounty.
 - No admin exists after deployment wiring. Bugs cannot be patched in place; a new deployment would be needed.
@@ -236,16 +239,16 @@ contracts/                   Foundry project
   foundry.toml               compiler and test settings
   lib/v4-core/               Uniswap v4-core submodule (pinned)
   src/meter/CurveMeter.sol   hook-free baseline library (BUSL-1.1)
-  src/registry/              AssayRegistry
+  src/registry/              AssayRegistry, AssayResolver
   src/router/                AssayRouter
   src/vault/                 BondVault
   src/interfaces/            registry, router, vault and minimal ENSv2 interfaces
   test/meter/                differential and bounds suites
-  test/registry/             registry unit and fuzz tests
+  test/registry/             registry, resolver and hook-scope tests
   test/router/               functional, adversarial (G2), boundary fuzz and gas tests
   test/vault/                vault unit, reentrancy and invariant tests
   test/integration/          full lifecycle with the real contracts
-  test/fork/                 meter suites on the deployed Sepolia PoolManager
+  test/fork/                 meter suites on the deployed Sepolia PoolManager; live ENSv2 suite (needs SEPOLIA_RPC_URL)
   test/review/               security review reproductions and regression checks
   test/fixtures/             adversarial hooks and tokens
   test/utils/                executor, fee-only hook, meter harness, mock vault, namer stubs
@@ -312,16 +315,17 @@ The default profile runs 25 random cases per campaign batch (500 in total), 64 f
 | M2.2 | `BondVault` | Tested |
 | M2.4 | Deployed PoolManager equivalence, worst-case gas, caps (G4) | Tested; caps final (D-018) |
 | M2.5 | Core lifecycle integration | Tested |
-| M2.6 | Phase 2 security review | Not started |
-| M3.x | Resolver and ENS fork suite | Not started |
+| M2.6 | Phase 2 security review | Findings fixed and re-reviewed; awaits maintainer acceptance |
+| M3.1, M3.3 | `AssayResolver` and ENS fork suite | Tested; review pending |
+| M3.2, M3.4 | Review resolver setup script, parent renewal | Not started |
 | M4.x, M5.x | Deployment, SDK, indexer, agents | Not started |
 
 The authoritative and current status, including test results, is in [`docs/STATUS.md`](docs/STATUS.md).
 
 ## 18. Roadmap
 
-1. Phase 2 security review of the meter, registry, vault and router.
-2. `AssayResolver` and the ENS fork suite.
+1. Maintainer acceptance of the Phase 2 security review; review of `AssayResolver`.
+2. Review resolver setup and parent name renewal (Q-002).
 3. Deployment scripts, SDK (including a TypeScript port of the meter), indexer.
 4. Sepolia deployment (after approval), agents and demonstration.
 
