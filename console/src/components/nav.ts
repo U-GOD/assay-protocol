@@ -1,6 +1,11 @@
 // Navigation entries. A route is listed only once it exists, so no link leads to an unbuilt page.
-// Milestone F3 adds Protocol, How it works and Security; F5 and F6 add the application routes.
-export const siteNav: readonly { href: string; label: string }[] = [{ href: "/docs", label: "Documentation" }];
+// Milestones F5 and F6 add the application routes.
+export const siteNav: readonly { href: string; label: string }[] = [
+  { href: "/protocol", label: "Protocol" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/security", label: "Security" },
+  { href: "/docs", label: "Documentation" },
+];
 
 export const appNav: readonly { href: string; label: string }[] = [{ href: "/app", label: "Overview" }];
 
