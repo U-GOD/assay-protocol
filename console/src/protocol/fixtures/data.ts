@@ -14,7 +14,9 @@ import type {
   TokenInfo,
 } from "../boundary";
 
-export const FIXTURE_CHAIN_ID = 0; // not a chain: fixtures are never read from one
+// Fixtures are never read from a chain. The id is local Anvil's (31337) because fixture mode's wallet layer runs
+// against a local Anvil chain, the only chain fixture mode accepts (F6). No Assay contract is called there.
+export const FIXTURE_CHAIN_ID = 31_337;
 const src = { source: "fixture" as const, chainId: FIXTURE_CHAIN_ID };
 const ETH = 10n ** 18n;
 
