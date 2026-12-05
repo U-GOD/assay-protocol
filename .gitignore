@@ -4,6 +4,7 @@ contracts/cache/
 contracts/broadcast/*/31337/
 contracts/broadcast/**/dry-run/
 contracts/deployments/dry-run/
+contracts/deployments/local.json
 
 # Node / TypeScript packages
 node_modules/
