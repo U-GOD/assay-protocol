@@ -1,0 +1,2 @@
+.skip { position: absolute; left: var(--s-4); top: -100px; z-index: 100; padding: var(--s-2) var(--s-4); background: var(--accent); color: var(--accent-ink); border-radius: var(--radius); font-weight: 500; text-decoration: none; }
+.skip:focus { top: var(--s-3); color: var(--accent-ink); }
