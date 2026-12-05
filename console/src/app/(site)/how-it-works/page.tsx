@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { formatUnitsTruncated } from "@/components/format";
 import { HallmarkMark } from "@/components/HallmarkMark";
 import { Status } from "@/components/Status";
@@ -159,6 +160,28 @@ export default function HowItWorksPage() {
               can be activated again.
             </li>
             <li>The third strike revokes the hook permanently. Its label can never name another hook.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section className={site.section} aria-labelledby="read-more">
+        <div className={site.sectionHead}>
+          <h2 id="read-more">In the documentation</h2>
+        </div>
+        <div className={`${site.body} ${site.prose}`}>
+          <ul>
+            <li>
+              <Link href="/docs/concepts/measurement">Measurement, step by step</Link>
+            </li>
+            <li>
+              <Link href="/docs/concepts/envelope">The cost envelope</Link>
+            </li>
+            <li>
+              <Link href="/docs/architecture/failures">Every failure mode and what it records</Link>
+            </li>
+            <li>
+              <Link href="/docs/operators/prepare">Prepare a hook for registration</Link>
+            </li>
           </ul>
         </div>
       </section>
