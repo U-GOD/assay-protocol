@@ -13,19 +13,34 @@ export function dataMode(env: string | undefined = process.env.NEXT_PUBLIC_ASSAY
 export interface LoadedProtocol {
   protocol: AssayProtocol;
   /** Present only for the fixture adapter: the scenario in use and its description, shown in the fixture banner. */
-  fixture?: { scenario: string; description: string };
+  fixture?: {
+    scenario: string;
+    description: string;
+    /** Swap amounts (base units) that have prepared fixture results for a pool, direction and mode. */
+    preparedAmounts: (poolId: string, zeroForOne: boolean, mode: "exact-input" | "exact-output") => bigint[];
+  };
 }
 
 /**
- * Loads the adapter for `mode`. The fixture adapter is a separate chunk, so builds without fixtures never download
- * it. The SDK adapter registers here in F7; until then the `sdk` mode reports unavailable, and the application says
- * so instead of showing data.
+ * Loads the adapter for `mode`. The SDK adapter registers here in F7; until then the `sdk` mode reports unavailable,
+ * and the application says so instead of showing data.
+ *
+ * The fixture branch also tests the build-time variable directly. Next inlines it, so in any build without
+ * `NEXT_PUBLIC_ASSAY_DATA=fixture` the condition is constant false and the fixture adapter is not emitted at all
+ * (checked by tests/e2e/foundation.spec.ts and `report:js`).
  */
 export async function loadProtocol(mode: DataMode, fixtureParam?: string | null): Promise<LoadedProtocol | null> {
-  if (mode === "fixture") {
-    const { createFixtureProtocol, fixtureScenarios, resolveScenario } = await import("./fixtures");
+  if (process.env.NEXT_PUBLIC_ASSAY_DATA === "fixture" && mode === "fixture") {
+    const { createFixtureProtocol, fixtureScenarios, resolveScenario, preparedAmounts } = await import("./fixtures");
     const scenario = resolveScenario(fixtureParam);
-    return { protocol: createFixtureProtocol(scenario), fixture: { scenario, description: fixtureScenarios[scenario] } };
+    return {
+      protocol: createFixtureProtocol(scenario),
+      fixture: {
+        scenario,
+        description: fixtureScenarios[scenario],
+        preparedAmounts: (poolId, zeroForOne, mode) => preparedAmounts(poolId as `0x${string}`, zeroForOne, mode),
+      },
+    };
   }
   return null;
 }
