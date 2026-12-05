@@ -27,3 +27,10 @@ desktop.ini
 
 # Local agent scratch output (never commit)
 .agent-scratch/
+
+# Console (Next.js)
+.next/
+next-env.d.ts
+console/test-results/
+console/playwright-report/
+console/screens/
