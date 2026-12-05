@@ -45,7 +45,7 @@ export function MeasurementScale(props: MeasurementScaleProps) {
   const description =
     `Baseline ${fmt(baseline)}. ${boundLabel}: ${fmt(bound)}. ` +
     markers
-      .map((m) => `${m.label} delivered ${fmt(m.value)}, ${m.outcome === "ok" ? "inside the envelope" : "past the bound"}.`)
+      .map((m) => `${m.label} measured ${fmt(m.value)}, ${m.outcome === "ok" ? "inside the envelope" : "past the bound"}.`)
       .join(" ");
 
   return (
@@ -68,7 +68,7 @@ export function MeasurementScale(props: MeasurementScaleProps) {
         Baseline
       </text>
       <line x1={xbound} x2={xbound} y1={TOP} y2={AXIS_Y} className={styles.bound} />
-      <text x={xbound} y={TOP - 10} textAnchor="middle" className={styles.boundLabel}>
+      <text x={xbound - 6} y={TOP - 10} textAnchor="end" className={styles.boundLabel}>
         {boundLabel}
       </text>
       {markers.map((m, i) => {
