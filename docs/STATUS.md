@@ -24,10 +24,10 @@ Last updated: 2026-12-04 by Claude Code.
 | M2.4 | Gas, caps, deployed PoolManager equivalence | Claude Code | TESTED | 2026-12-04 | `docs/feasibility/G4-gas-and-caps.md`: 0 mismatches in 10,000 cases on the deployed bytecode; worst case 1.95M meter, 4.67M guarded; D-018 final |
 | M2.5 | Core integration tests | Claude Code | TESTED | 2026-12-04 | `test/integration/Lifecycle.t.sol`, 11 tests on the deployed PoolManager bytecode; live ENSv2 resolution not included (M3.3) |
 | M2.6 | Phase 2 security review | Claude Code | BLOCKED | 2026-12-05 | N-01 fixed by registration scope (D-023) and re-reviewed (`docs/reviews/M2.6-remediation-review.md` section 12): F-01, F-03, F-04, N-01 resolved; F-02 resolved; F-05 mitigated (N-02 documented). Awaits maintainer acceptance of the re-review. Not REVIEWED |
-| M3.1 | AssayResolver | Claude Code | NOT STARTED | | |
-| M3.2 | Review resolver setup | Cursor | NOT STARTED | | |
-| M3.3 | ENS fork suite | Cursor | NOT STARTED | | |
-| M3.4 | Parent name renewal (Q-002) | Claude Code | NOT STARTED | | |
+| M3.1 | AssayResolver | Claude Code | TESTED | 2026-12-05 | `contracts/src/registry/AssayResolver.sol` (D-024); `AssayResolverTest` 37 tests; 6 of 7 mutations caught (the seventh is equivalent); review pending (security-critical, implementer reviewed only) |
+| M3.2 | Review resolver setup | Cursor | NOT STARTED | | forwarding to a live PermissionedResolver proxy is tested in the M3.3 fork suite; the setup script is still to be written |
+| M3.3 | ENS fork suite | Claude Code (reassigned from Cursor by the M3 brief) | TESTED | 2026-12-05 | `contracts/test/fork/AssayEns.fork.t.sol`, 10 tests through the live Universal Resolver at block 12273310; the pinned block 12265490 needs an archive endpoint (not run) |
+| M3.4 | Parent name renewal (Q-002) | Claude Code | NOT STARTED | | fork evidence: an expired parent stops all hook names, and the label is re-registrable by anyone after 28 days (D-024) |
 | M4.1 to M4.5 | Deployment scripts, SDK, live deployment, indexer | Cursor | NOT STARTED | | |
 | M5.1 to M5.6 | Agents, MCP, console, submission | Cursor, DeepSeek | NOT STARTED | | |
 | DS-1 | Specification consistency check | DeepSeek | NOT STARTED | | ready |
@@ -45,7 +45,7 @@ Last updated: 2026-12-04 by Claude Code.
 | B2 | Resolved 2026-12-04: G4 passed, D-018 final (256 steps, 64 crossings). Live-fork campaign limited by the public RPC (see G4 record section 1); full campaign run on the hash-verified deployed bytecode | | |
 | B3 | Live Sepolia deployment requires approval | M4.4, M5.x | maintainer |
 | B4 | Parent name renewal path unknown (Q-002) | M4.4 | engineering (M3.4), then maintainer |
-| B6 | M2.6: N-01 resolved by D-023 and re-reviewed by the implementing agent; maintainer acceptance of `docs/reviews/M2.6-remediation-review.md` section 12 is required before M2.6 and M1.1 to M2.5 move to REVIEWED | deployment, ENS resolver work (M3.1), M1.1 to M2.5 REVIEWED | maintainer |
+| B6 | M2.6: N-01 resolved by D-023 and re-reviewed by the implementing agent; maintainer acceptance of `docs/reviews/M2.6-remediation-review.md` section 12 is required before M2.6 and M1.1 to M2.5 move to REVIEWED. The maintainer directed M3 to proceed on 2026-12-05 | deployment, M1.1 to M2.5 REVIEWED | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -53,7 +53,7 @@ Last updated: 2026-12-04 by Claude Code.
 | ID | Question | Owner | State |
 |---|---|---|---|
 | Q-001 | Mainnet path for the BUSL-1.1 meter before 2027-06-15: clean-room rewrite or licensor confirmation (D-004) | maintainer | open; testnet-only until resolved |
-| Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | open |
+| Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | open; on a fork, expiry stops every hook name and the label is re-registrable by anyone 28 days later, so this blocks deployment |
 | Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
 | Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | resolved: 256 and 64 (D-018 final) |
 | Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
@@ -74,6 +74,8 @@ Recorded results. Commands run from `contracts/`.
 | Date | Command | Result |
 |---|---|---|
 | 2026-12-04 | `forge build` | success (solc 0.8.26, via_ir) |
+| 2026-12-05 | `forge test` after M3.1 (`AssayResolver`) | 360 of 360, 1 skipped (live ENS fork suite without `SEPOLIA_RPC_URL`), 21 suites; deep: resolver fuzzes 5,000 runs each; resolver mutations: 6 of 7 caught, the seventh equivalent |
+| 2026-12-05 | `SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com SEPOLIA_FORK_BLOCK=12273310 forge test --mp test/fork/AssayEns.fork.t.sol` | 10 of 10; at block 12265490 the public endpoint refuses archive state (HTTP 403) |
 | 2026-12-05 | `forge test` after N-01 registration scope (D-023) | 323 of 323, 19 suites (compiled in groups with `--skip`: a single full via_ir compile is killed for memory on this machine); deep: registration fuzz 10,000, capped afterSwap fuzz 5,000, F-01 fuzzes 5,000, router invariant 5,000, vault invariants 1,000 x 100 |
 | 2026-12-04 | `forge test` at `ce59c3c` plus remediation review tests | 311 of 311, 17 suites; deep: review fuzz (F-01 5,000, F-04 2,000, F-03 1,000), router invariant 5,000, vault invariants 1,000 x 100 |
 | 2026-12-04 | `forge test` after M2.6 remediation | 297 of 297, 15 suites; deep: router invariant 5,000 runs, vault invariants 1,000 x 100, F-01 fuzz 5,000 runs; 10 mutations each caught (review section 10) |
@@ -245,3 +247,15 @@ Template:
 - Commit-order note: between the registry commit and the custom-curve test commits that follow it, three custom-curve tests fail at runtime (they still expect registration to succeed); every commit compiles.
 - Environment: a full via_ir compile of all tests in one run is killed for memory (7 GB WSL); compile in groups with `forge build --skip` first.
 - Blocked on: maintainer acceptance of the re-review. Do not start M3, deployment or the naming migration.
+
+### 2026-12-05, Claude Code (tenth entry: M3 ENSv2 integration)
+- Last completed: M3.1 TESTED, M3.3 TESTED (reassigned to Claude Code by the maintainer's M3 brief). M2.6 acceptance (B6) still pending; the maintainer directed M3 to start regardless.
+- Files changed: `contracts/src/registry/AssayResolver.sol` (new), `contracts/test/registry/AssayResolver.t.sol` (new), `contracts/test/utils/RecordsResolverStubs.sol` (new), `contracts/test/fork/AssayEns.fork.t.sol` (new), `docs/DECISIONS.md` (D-024), `docs/IMPLEMENTATION_PLAN.md` (2.6, 5.5, I-18, M3.1, M3.3, risks), `docs/DEPLOYMENTS.md` (expiry and archive facts), `docs/OPERATORS.md` (section 8), `README.md`. No change to registry, router, vault or meter.
+- Tests run: full suite 360 of 360 (1 skipped: fork suite without RPC); deep resolver fuzzes 5,000 runs; fork suite 10 of 10 at block 12273310 with the public endpoint; resolver mutations: 6 of 7 caught (forwarding `assay.` keys, hallmark in any status, node check removed, canonical check ignoring parent routing, guardable ignoring the bond, unbounded return size); the surviving one (removing a length check made redundant by the suffix comparison) is equivalent.
+- Failures: none open. The pinned fork block 12265490 could not be run (archive state refused by the public endpoint).
+- Decisions made: D-024 (resolver records, `assay.guardable`, `assay.revocation`, forwarding bounds, `canonicalHook`). Status vocabulary unchanged.
+- Open questions: Q-002 is now evidenced as deployment-blocking: an expired parent stops every hook name, and 28 days later anyone can register the label and serve forged records; canonical checks reject them, but clients that skip the check do not.
+- Next task for Claude Code: M3.4 (parent renewal path on the live `ETHRegistrar`/`.eth` registry; whether `AssayRegistry` needs a renewal entry point), after the maintainer reviews M3.1.
+- Ready for Cursor: M3.2 (review resolver setup script; forwarding already proven on the fork).
+- Ready for DeepSeek: none until M3.1 is REVIEWED (DS-5).
+- Notes: the fork suite skips itself without `SEPOLIA_RPC_URL`. Building all tests in one via_ir run is still killed for memory; build in groups with `--skip`.
