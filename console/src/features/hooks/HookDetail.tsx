@@ -252,7 +252,7 @@ function Detail({ address }: { address: Address }) {
                     {p.tickSpacing}
                   </td>
                   <td data-label="Guarded swaps">
-                    {p.supported ? "Supported" : unsupportedWord[p.unsupportedReason ?? "hook-not-guardable"]}
+                    {p.supported ? <Link href={`/app/swap?pool=${p.poolId}`}>Supported, make a guarded swap</Link> : unsupportedWord[p.unsupportedReason ?? "hook-not-guardable"]}
                   </td>
                   <td data-label="Pool id">
                     <code className={styles.hash} title={p.poolId}>
