@@ -21,12 +21,12 @@ Pinned versions (chosen 2026-12-05, each released at least 14 days earlier):
 - @types/node 26.6.6;
 - @mdx-js/loader and @mdx-js/react 3.1.1;
 - @types/mdx 2.0.14;
-- minisearch 7.2.0;
+- remark-gfm 4.0.1 (added in F4, for Markdown tables in the documentation);
 - vitest 5.1.1;
 - @playwright/test 1.65.1;
 - @axe-core/playwright 4.14.0.
 
-wagmi and viem are added in F6, pinned the same way.
+wagmi and viem are added in F6, pinned the same way. minisearch was planned for search but is not used: F4 search is a small function over an index built from the MDX sources, which needs no dependency.
 
 ## 2. Working rules
 
@@ -36,6 +36,7 @@ wagmi and viem are added in F6, pinned the same way.
 - Every chain-derived value shows its block. Every fixture-derived screen shows the fixture banner.
 - Copy follows `DESIGN_SYSTEM.md` section 8: no em dashes, no emoji, no claims beyond the contracts.
 - Update `docs/frontend/STATUS.md` at the end of each milestone, with commands and results.
+- JavaScript budget (maintainer decision of 2026-12-05, replacing the original 90 KB total): each page's own compressed JavaScript stays under 30 KB, beyond the shared Next.js and React framework baseline. `pnpm --filter console report:js` reports three figures (the shared framework baseline, each page's own JavaScript, and the total) and fails if a page exceeds the budget. Site and documentation content stays server-rendered; client JavaScript is added only for a clear functional need, and never reduced by hiding functionality or weakening checks.
 
 ## 3. Milestones
 
@@ -100,9 +101,9 @@ wagmi and viem are added in F6, pinned the same way.
   - Sections 1 to 9 of the brief are present.
   - The architecture diagram follows `artifact-diagramming` rules (accessible SVG, both themes).
   - No unverified link.
-  - Lighthouse-equivalent budget: under 90 KB of compressed JavaScript per page.
+  - JavaScript budget: under 30 KB of compressed page-specific JavaScript beyond the shared framework baseline, reported by `report:js` (section 2).
   - End-to-end tests and axe pass at four viewports.
-- **Status**: IN PROGRESS (2026-12-05). All items met except the JavaScript budget, which the approved framework cannot meet; a replacement criterion is proposed in `STATUS.md`.
+- **Status**: DONE (2026-12-05). Budget criterion replaced by maintainer decision; all pages within it.
 
 ### F4. Documentation
 
@@ -113,6 +114,8 @@ wagmi and viem are added in F6, pinned the same way.
   - Search returns headings and paragraphs from the built content.
   - Previous and next links work, and every internal link resolves (checked by a test).
   - Copy buttons work and are keyboard accessible.
+  - Content is labeled by source: local DevStack data, example values, planned features, or no live data. No public addresses, metrics or deployments are invented.
+- **Status**: DONE (2026-12-05). Evidence in `STATUS.md`.
 
 ### F5. Application read paths (fixture adapter first)
 
