@@ -1,0 +1,23 @@
+export const metadata = { title: "Read the result" };
+
+# Read the result
+
+| Result | Meaning | Your tokens |
+| --- | --- | --- |
+| Executed | Within the hallmark and your limit | Swapped |
+| Violation recorded | The hook took more than it declared; the hook is suspended and its bond frozen | Unchanged |
+| Refused before the swap | Deadline, amount, currency, recipient, or the hook is not guardable | Unchanged |
+| Not measured | Non-conforming: a revert, partial fill, meter limit, or pool fee above the hallmark | Unchanged |
+| Limit not met | Within the hallmark but outside your own limit | Unchanged |
+
+## Executed
+
+`GuardedSwapExecuted` includes `baselineAmount`, so you can see how much of the hook's allowance this swap used.
+
+## Violation recorded
+
+If you sent the swap with no `reporter`, you are the reporter: after one day anyone can settle the bond, and 20% is credited to you. Withdraw with `claim()`. Someone else may resend your report first; bounties are first come, first served.
+
+## Refused or not measured
+
+Nothing was recorded against the hook, and nothing should be inferred about its honesty.
