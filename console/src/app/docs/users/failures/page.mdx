@@ -1,0 +1,18 @@
+export const metadata = { title: "When a swap fails" };
+
+# When a swap fails
+
+| Error | What to do |
+| --- | --- |
+| `DeadlineExpired` | Send again with a later deadline |
+| `LimitNotMet(amount, limit)` | Price moved; review your limit |
+| `HookNotGuardable(NotActive)` | The hook is not active (registered, suspended or revoked) |
+| `HookNotGuardable(CodeHashMismatch)` | The hook's code changed since registration; do not trust it |
+| `HookNotGuardable(NotBonded)` | The hook's bond does not count |
+| `NonConforming(PoolFeeAboveHallmark)` | This pool charges more than the hallmark allows; use another pool |
+| `NonConforming(BaselinePartialFill)` | Not enough liquidity before your price limit |
+| `StepLimitExceeded`, `CrossingLimitExceeded` | The swap is too large to measure; split it |
+| `NonConforming(SwapFailed)` | The hook or pool reverted |
+| `UnsupportedCurrency` | Native ETH pools are not supported; use wrapped ETH |
+
+None of these move tokens or record anything. Full list: [Errors](/docs/reference/errors).
