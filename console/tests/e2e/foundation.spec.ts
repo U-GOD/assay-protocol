@@ -151,11 +151,22 @@ test("previous and next links follow the sidebar order", async ({ page }) => {
 test("without a data adapter, every application screen says so and shows no data", async ({ page }) => {
   const fixtureRequests: string[] = [];
   page.on("request", (r) => r.url().includes("fixtures") && fixtureRequests.push(r.url()));
-  for (const path of ["/app", "/app/hooks", "/app/activity", "/app/reviews", "/app/hooks/0x0001000000000000000000000000000000002044"]) {
+  for (const path of ["/app", "/app/hooks", "/app/activity", "/app/reviews", "/app/swap", "/app/hooks/0x0001000000000000000000000000000000002044"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Protocol data is not available in this build" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Connect a browser wallet|Simulate swap/ })).toHaveCount(0);
     await expect(page.getByText("Development fixture data")).toHaveCount(0);
     await expect(page.locator("main table")).toHaveCount(0);
   }
   expect(fixtureRequests).toEqual([]);
+});
+
+test("the default build contains no fixture adapter code", async () => {
+  // NEXT_PUBLIC_ASSAY_DATA is inlined at build time, so the fixture branch is removed outright (next.config.ts).
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = ".next/static/chunks";
+  const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
+  expect(files.length).toBeGreaterThan(0);
+  const leaking = files.filter((f) => /createFixtureProtocol|Development fixtures|Fixture mode has no prepared/.test(readFileSync(`${dir}/${f}`, "utf8")));
+  expect(leaking).toEqual([]);
 });
