@@ -28,8 +28,8 @@ Last updated: 2026-12-05 by Claude Code.
 | M3.2 | Review resolver setup | Claude Code (reassigned from Cursor on 2026-12-05; Cursor had not started, so Cursor must not start it) | TESTED | 2026-12-05 | `contracts/script/SetupReviewResolver.s.sol` (now composable steps, admin hand-off), `ReviewResolverForkTest` 6 tests; covered by the independent review (IR-01); not deployed; Q-006 open |
 | M3.3 | ENS fork suite | Claude Code (reassigned from Cursor by the M3 brief) | REVIEWED | 2026-12-05 | `AssayEnsForkTest` 16 tests at block 12275583 (IR-05 reproduced on live ENS); independent review as M3.1; pinned block 12265490 needs an archive endpoint (not run) |
 | M3.4 | Parent name renewal (Q-002) | Claude Code | COMPLETE | 2026-12-05 | D-025: permissionless renewal through the live registrar, long registration, monitoring; no registry change; fork tests for renewal, grace recovery and re-registration |
-| M4.1 | Deployment scripts | Claude Code (reassigned from Cursor by the maintainer's 2026-12-05 brief; Cursor must not start it) | TESTED | 2026-12-05 | `contracts/script/Deploy.s.sol`; `DeployForkTest` 9 tests at block 12275776 (acceptance: `canonicalHook` true on the new deployment); `forge script` phase 1 simulated without broadcast; nothing deployed; needs review by someone other than Claude Code |
-| M4.2 to M4.5 | SDK, live deployment, indexer | Cursor | NOT STARTED | | M4.4 blocked on B3, B8 |
+| M4.1 | Deployment scripts | Claude Code (reassigned from Cursor by the maintainer's 2026-12-05 brief; Cursor must not start it) | REVIEWED | 2026-12-05 | `contracts/script/Deploy.s.sol`; `DeployConfigTest` 1 and `DeployForkTest` 8 tests; independent review `docs/reviews/M4.1-deployment-review.md` (fresh agent instance, same model; no external audit): no Critical or High; DR-01 (Medium), DR-02 and DR-03 fixed in the operator procedure in `docs/DEPLOYMENTS.md`; DR-04 to DR-07 (Low) and DR-10 open for later code changes; nothing deployed |
+| M4.2 to M4.5 | SDK, live deployment, indexer | Cursor | NOT STARTED | | M4.4 blocked on B3 and B9 |
 | M5.1 to M5.6 | Agents, MCP, console, submission | Cursor, DeepSeek | NOT STARTED | | |
 | DS-1 | Specification consistency check | DeepSeek | NOT STARTED | | ready |
 | DS-2 | Glossary | DeepSeek | NOT STARTED | | ready |
@@ -48,7 +48,8 @@ Last updated: 2026-12-05 by Claude Code.
 | B4 | Resolved 2026-12-05 by D-025 (renewal path); the initial registration duration is set by the maintainer at M4.4 | | |
 | B6 | Resolved 2026-12-05: M2.6 accepted (review 12.8) | | |
 | B7 | Resolved 2026-12-05: independent review `docs/reviews/M3-independent-review.md`, fixes re-reviewed after implementation | | |
-| B8 | Deployment decisions: parent registration duration (`PARENT_DURATION`, D-025), review resolver administrator (`REVIEW_ADMIN`, Q-006), parent label (Q-005). The script has no defaults for them | M4.4 | maintainer |
+| B8 | Resolved 2026-12-05: `PARENT_LABEL` `assay` (available at preflight), `PARENT_DURATION` 315,360,000 s (10 years), `REVIEW_ADMIN` `0x2deC9a68C72F6157D367E84f9bA414F2ab80AF7D`, a separate wallet from the deployer `0x277DcB2e1130711029ba35d7bdf414328d5105EC` | | |
+| B9 | M4.4 operator checks: (1) confirm the keystore account's address equals `DEPLOYER` (`cast wallet address --account <name>`, needs the password); (2) confirm control of the `REVIEW_ADMIN` wallet, for example by signing a message (DR-06); (3) a Sepolia RPC endpoint that does not rate-limit, because Infura returned HTTP 429 repeatedly on 2026-12-05 and a failure mid-broadcast is a DR-02 case; (4) at verification, read `isOnlyAssignee` by hand (DR-05) | M4.4 | maintainer |
 | B5 | BUSL-1.1 constraint on CurveMeter for any mainnet use (Q-001) | mainnet only | maintainer |
 
 ## Open questions
@@ -59,8 +60,8 @@ Last updated: 2026-12-05 by Claude Code.
 | Q-002 | How is a contract-held `.eth` name renewed on the live ENSv2 deployment, and does `AssayRegistry` need a renewal entry point? | Claude Code (M3.4) | resolved: D-025 (`ETHRegistrar.renew` is permissionless; no entry point needed) |
 | Q-003 | Can proxy or `DELEGATECALL` hooks be detected at registration beyond the code-hash pin? | Claude Code | open; proxies documented as unsupported |
 | Q-004 | Values of `MAX_STEPS` and `MAX_CROSSINGS` | Claude Code (M2.4) | resolved: 256 and 64 (D-018 final) |
-| Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | open; not checked |
-| Q-006 | Review resolver admin: keep, move to another account (for example a multisig), or renounce after onboarding reviewers. While held, the admin can write any reviewer's key (IR-01). `REVIEW_ADMIN` in `Deploy.s.sol` | maintainer (M3.2) | open; recommendation in the twelfth handoff entry |
+| Q-005 | Is the parent label `assay` available on Sepolia ENSv2 at deployment time? Fallback label to be chosen by the maintainer | maintainer | resolved: `assay` chosen; available at the 2026-12-05 preflight (recheck at phase 1) |
+| Q-006 | Review resolver admin: keep, move to another account (for example a multisig), or renounce after onboarding reviewers. While held, the admin can write any reviewer's key (IR-01). `REVIEW_ADMIN` in `Deploy.s.sol` | maintainer (M3.2) | resolved 2026-12-05: kept by a separate maintainer wallet `0x2deC…AF7D`; renouncing later remains possible |
 | Q-007 | Confirm D-006 (minimal `IRegistry` subregistry, hook names not tokens) as final | maintainer | provisionally accepted |
 | Q-008 | Native ETH pairs in a later version | Claude Code | deferred (v1 unsupported) |
 | Q-009 | Burn mechanism: lock in the vault (draft, implemented) or transfer to a burn address | maintainer | open; M2.6 found no security reason to change the locked counter |
@@ -82,6 +83,7 @@ Recorded results. Commands run from `contracts/`.
 | 2026-12-05 | fork suites with the public endpoint at the current block | `AssayEnsForkTest` 16 of 16 (block 12275583), `ReviewResolverForkTest` 6 of 6 and `DeployForkTest` 9 of 9 (block 12275776); `DeployedPoolManagerBoundsTest` not rerun (unaffected); block 12265490 not run (archive) |
 | 2026-12-05 | `forge script script/Deploy.s.sol --tc Deploy --sig "commit()"` against Sepolia, no `--broadcast`, throwaway deployer and secret | simulation complete: one transaction (ENS commitment), manifest written to the ignored `deployments/dry-run/` |
 | 2026-12-05 | independent-review fix mutations (each fix reverted alone) | IR-05, IR-02, IR-03, IR-04: each caught by its regression test; source restored byte for byte |
+| 2026-12-05 | M4.1 readiness and independent review (no broadcast, no signer) | `DeployConfigTest` 1 of 1, `DeployForkTest` 8 of 8; `preflight()` against Sepolia with the real configuration passed (firstNonce 1, price 45.000118 MockUSDC); reviewer's scratch reproductions 13 of 13 (not committed); Infura HTTP 429 made `DeployedPoolManagerDifferentialTest` fail 20 of 36 in a combined run; two of the failing tests rerun alone passed, so the failures were rate limits, not regressions |
 | 2026-12-05 | `forge test` after the M3 review fixes and M3.2 | 363 of 363, 2 suites skipped (AssayEns and ReviewResolver fork suites, no `SEPOLIA_RPC_URL`), 22 suites; deep: resolver fuzzes 5,000 each, registration fuzz 10,000, vault invariants 1,000 x 100 |
 | 2026-12-05 | fork suites at block 12275366 with the public endpoint (`SEPOLIA_FORK_BLOCK=12275366`) | `AssayEnsForkTest` 14 of 14, `ReviewResolverForkTest` 6 of 6, `DeployedPoolManagerBoundsTest` 11 of 11; the live-fork differential campaign was stopped (too slow on the public endpoint, G4 section 1; it passes offline on the recorded bytecode); block 12265490 not run (archive) |
 | 2026-12-05 | `forge test` after M3.1 (`AssayResolver`) | 360 of 360, 1 skipped (live ENS fork suite without `SEPOLIA_RPC_URL`), 21 suites; deep: resolver fuzzes 5,000 runs each; resolver mutations: 6 of 7 caught, the seventh equivalent |
@@ -294,3 +296,16 @@ Template:
 - Next milestone (plan section 10): M4.4 live Sepolia deployment, after M4.1 review, B8 and approval (B3). M4.2 SDK can start in parallel (Cursor).
 - Ready for DeepSeek: DS-5 (M3.1 REVIEWED).
 - Addendum (same day, maintainer request): `.env.example` at the repository root lists every key the deployment reads (derived from `vm.env*` calls and the documented commands; no Etherscan key, since nothing verifies contracts). `Deploy.s.sol` gained a read-only `preflight()` and rejects a `PARENT_DURATION` that does not fit `uint64` instead of truncating it. Instructions in `docs/DEPLOYMENTS.md`, "Configuration". Signing stays with a Foundry keystore (`--account`); no key in `.env`.
+
+### 2026-12-05, Claude Code (thirteenth entry: M4.1 review and readiness)
+- Last completed: independent review of M4.1, `docs/reviews/M4.1-deployment-review.md`, by a fresh agent instance that did not write the scripts. The DR-01 to DR-03 fixes are documentation only: `docs/DEPLOYMENTS.md` gained "Simulations: always use a separate manifest", "Live run: `--slow` is required" and "After phase 2: `check()` and recovery". M4.1 is REVIEWED.
+- Findings:
+  - DR-01 (Medium): the batched broadcast could register the label to a codeless address. Fixed by `--slow` and nonce discipline.
+  - DR-02 (Low): no recovery steps. Fixed by a mandatory `check()` and a recovery table.
+  - DR-03 (Low): simulations overwrite the manifest. Fixed by a dry-run `DEPLOYMENT_FILE`.
+  - Open for later code changes: DR-04 (`config()` prints the secret), DR-05 (`check()` gaps), DR-06 (configuration validation), DR-07 (no margin before commitment expiry), DR-10 (test gaps).
+  - DR-08, DR-09 and DR-11 are informational.
+- Readiness checks: `.env` complete, LF line endings, git-ignored; `.env.example` placeholders only; the keystore account exists; the deployer has 0.09 ETH at nonce 0; phase 2 needs about 9 to 10M gas, so the balance is enough below about 7 gwei.
+- Decisions recorded: B8, Q-005 and Q-006 resolved (see the Blockers table).
+- Open: B3 (approval for M4.4) and B9 (operator checks: keystore address, control of `REVIEW_ADMIN`, an RPC endpoint without rate limits, the `isOnlyAssignee` read). No contract or test code changed. Nothing deployed or pushed.
+- Next: M4.4, after B3 and B9, following `docs/DEPLOYMENTS.md` exactly. The maintainer has asked to keep the remaining budget for frontend work.
