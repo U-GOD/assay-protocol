@@ -1,0 +1,23 @@
+export const metadata = { title: "Contracts" };
+
+# Contracts
+
+Source files, licenses and constructor parameters.
+
+| Contract | Source | License | Constructor |
+| --- | --- | --- | --- |
+| `AssayRouter` | `contracts/src/router/AssayRouter.sol` | MIT | `(IPoolManager manager, IAssayRegistry registry, uint32 maxSteps, uint32 maxCrossings)` |
+| `CurveMeter` | `contracts/src/meter/CurveMeter.sol` | BUSL-1.1 (derived from v4-core) | internal library |
+| `AssayRegistry` | `contracts/src/registry/AssayRegistry.sol` | MIT | `(address ethRegistry)`, then `initialize(parentLabel, resolver, router, vault)` once, by the deployer |
+| `BondVault` | `contracts/src/vault/BondVault.sol` | MIT | `(IAssayRegistry registry, uint256 minBond)` |
+| `AssayResolver` | `contracts/src/registry/AssayResolver.sol` | MIT | `(AssayRegistry registry, IENSv2Registry rootRegistry, address reviewResolver)` |
+
+Interfaces are in `contracts/src/interfaces/`: `IAssayRouter`, `IAssayRegistry`, `IBondVault`, `IENSv2Registry`.
+
+## Toolchain
+
+Solidity 0.8.26, EVM version Cancun, `via_ir` with 200 optimizer runs, Foundry. Uniswap v4-core is pinned as a submodule.
+
+## No admin
+
+No contract has an owner or an upgrade path. The deployer's only privilege is the one-time `initialize` call on the registry.
