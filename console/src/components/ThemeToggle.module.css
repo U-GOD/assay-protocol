@@ -1,0 +1,2 @@
+.label { display: inline-flex; }
+.select { font: 400 var(--text-small)/1 var(--font-body); color: var(--ink-2); background: transparent; border: 1px solid var(--control); border-radius: var(--radius); height: 32px; padding: 0 var(--s-2); cursor: pointer; }
