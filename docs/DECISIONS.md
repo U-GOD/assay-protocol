@@ -72,6 +72,7 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
 - Status: Accepted, 2026-12-04
 - Decision: The parent `.eth` name is registered with `AssayRegistry` as its owner, so no externally owned account can change its subregistry or resolver. `AssayRegistry` implements `onERC1155Received`.
 - Open: renewal. The live `ETHRegistrar` source at `0f10caf` shows no public renewal function, and the renewal path for a contract-held name is unverified (STATUS open question Q-002). The registration duration and renewal design must be resolved before the live Sepolia deployment.
+- Resolved 2026-12-05 by D-025: the registrar's `renew` (in `AbstractETHRegistrar` at `0f10caf`) is public and permissionless; the earlier reading missed the base contract.
 
 ## D-010: Hook binding and code identity
 
@@ -173,3 +174,22 @@ Entry format: ID, title, status, date, context, decision, consequences, evidence
   - Unknown record types revert `UnsupportedSelector` (fail closed). A malformed DNS name reverts `InvalidName`; a node that is not the name's namehash reverts `NodeMismatch`.
   - `canonicalHook(name)` returns the hook and status only if `name` is exactly `<label>.<parent>.eth`, the label is bound, the registry is wired to this resolver, and the live `.eth` registry currently routes the parent label to this registry and this resolver. Otherwise zero and `None`.
 - Consequences: Clients identify a hook by `canonicalHook` (or the `UniversalHelper.findParentRegistry` check in section 2.6) and decide on `assay.guardable`, not on `assay.status` alone. Operator-controlled contracts can affect only non-`assay.` keys. On a Sepolia fork, an expired parent name stops resolving every hook name, and after a grace period of about 28 days anyone can register the label again and serve forged records under the same names; both canonical checks reject them, but clients that skip the check do not (Q-002, M3.4: renewal must be settled before deployment).
+- Amendment (2026-12-05, M3 review `docs/reviews/M3-resolver-review.md`): the constructor is `AssayResolver(registry, rootRegistry, reviewResolver)`. `canonicalHook` additionally requires that the ENS root still routes `eth` to the registry's `.eth` registry (R-02) and that `AssayRegistry` owns the parent token (R-01); any revert from an ENS registry counts as not canonical.
+
+## D-025: Parent name renewal
+
+- Status: Accepted, 2026-12-05 (resolves Q-002 and the open item in D-009). The initial registration duration is a deployment parameter set by the maintainer at M4.4.
+- Context: `AssayRegistry` owns the parent `.eth` name and has no function that calls ENS (I-14). On a fork, expiry stops every hook name, and after the 28-day grace period anyone can register the label and serve forged records (D-024, M3 review R-01). Facts at contracts-v2 `0f10caf` and on the live set: `ETHRegistrar.renew(RenewData{label, duration, referrer}, paymentToken)` and `renewBatch` can be called by anyone who pays; a name is renewable while registered and during `GRACE_PERIOD` (2,419,200 s, 28 days); `MIN_RENEW_DURATION` is 1 s; the registrar holds the renew role on the `.eth` registry, which extends the expiry without changing owner, subregistry or resolver. The price comes from a rent price oracle that the registrar's owner (ENS) can replace.
+- Options compared:
+  1. External, permissionless renewal through the live registrar, plus a long initial registration. No contract change. Anyone (maintainer, operators, any keeper) can renew. Fork evidence: renewal by an unrelated account keeps ownership and wiring; renewal during grace restores every hook name.
+  2. A renewal entry point on `AssayRegistry`. The registrar charges `msg.sender`, so the registry would have to hold or pull payment tokens: new token accounting and new attack surface in a security-critical contract, with no capability that option 1 lacks.
+  3. A prepaid escrow or keeper contract that renews automatically. Needs custody of funds, an assumption about future prices (the oracle can change) and, in practice, an administrator. Rejected for v1.
+  4. A long initial registration alone. Reduces the frequency but not the need; adopted together with option 1.
+- Decision: option 1 with option 4. The deployment script registers the parent for a long duration chosen by the maintainer (at least several years). The maintainer is responsible for renewing when less than 365 days remain; anyone else may renew at any time. The deployment checker and any Assay interface report the parent's expiry. `canonicalHook` (D-024) fails closed whenever Assay does not hold and route the parent.
+- Recovery:
+  - Before expiry: anyone renews.
+  - Expired, within grace (28 days): hook names do not resolve and nothing is canonical; anyone renews and every name is restored with the same owner and wiring (fork test).
+  - Released and not taken: anyone registers the label again with `AssayRegistry` as owner, subregistry and `AssayResolver` as resolver (the registry accepts the token from the `.eth` registry), paying the release premium; every name is restored (fork test).
+  - Taken by someone else: the namespace is lost until their registration lapses. Canonical checks reject it throughout. A new deployment with another parent label is the only other recovery.
+- Trust assumptions: someone pays the renewal before the grace period ends; ENS keeps the registrar renewal path and a reasonable price oracle; ENS governance does not replace the root (M3 review R-I2).
+- Consequences: Guarded swaps, bonds and slashing never depend on ENS (D-008), so a lapse affects identity and records only, not funds or the guarantee. No contract change was needed for renewal.
