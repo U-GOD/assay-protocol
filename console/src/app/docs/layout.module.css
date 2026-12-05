@@ -1,6 +1,5 @@
 .grid { max-width: 1400px; margin: 0 auto; padding: 0 var(--s-6); display: grid; grid-template-columns: 250px minmax(0, 720px) 220px; gap: var(--s-8); }
 .side { padding: var(--s-6) var(--s-5) var(--s-6) 0; border-right: 1px solid var(--rule); }
-.menu > summary { display: none; }
 .main { padding: var(--s-7) 0 var(--s-9); min-width: 0; }
 .toc { padding: var(--s-7) 0; }
 @media (max-width: 1199px) {
@@ -10,7 +9,5 @@
 @media (max-width: 959px) {
   .grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 var(--s-4); }
   .side { border-right: 0; border-bottom: 1px solid var(--rule); padding: var(--s-3) 0; }
-  .menu > summary { display: list-item; cursor: pointer; font-size: var(--text-small); font-weight: 500; color: var(--ink); padding: var(--s-2) 0; }
-  .menu[open] > summary { margin-bottom: var(--s-3); }
   .main { padding-top: var(--s-6); }
 }
