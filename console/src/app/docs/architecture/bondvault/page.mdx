@@ -1,0 +1,32 @@
+export const metadata = { title: "BondVault" };
+
+# BondVault
+
+Holds operators' bonds and pays reporters.
+
+## Functions
+
+| Function | Who | Effect |
+| --- | --- | --- |
+| `bond(hook)` payable | operator | Adds ETH; the total must reach the minimum bond |
+| `beginUnbond(hook)` | operator | Starts the three-day unbonding delay |
+| `cancelUnbond(hook)` | operator | Stops unbonding |
+| `withdraw(hook)` | operator | After the delay, withdraws the bond |
+| `settle(hook)` | anyone | One day after a freeze: credits 20% to the reporter, burns 80% |
+| `claim()` / `claimTo(to)` | reporter | Withdraws credited bounties |
+
+`onViolation` can only be called by the registry.
+
+## Views
+
+`isBonded(hook)`, `bondOf(hook)`, `claimable(account)`, `burned()`, `totalBonded()`, `totalClaimable()`.
+
+## Invariants
+
+- The vault's balance equals all bonds (including unbonding and frozen ones), plus unclaimed bounties, plus the burned amount.
+- A frozen bond can never be withdrawn by the operator. At most 20% goes to reporters.
+- A bond counts toward `isBonded` exactly while it is at least the minimum, not frozen and not withdrawable.
+
+## Safety
+
+All outgoing transfers are pull-based and behind a reentrancy guard. The violation path moves no value.
