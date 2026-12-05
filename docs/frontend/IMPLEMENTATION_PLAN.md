@@ -90,6 +90,7 @@ wagmi and viem are added in F6, pinned the same way.
   - Re-running after `anvil` restarts gives the same addresses.
 - **Tests**: a Foundry test that runs the stack's library functions on a local PoolManager and asserts both outcomes.
 - **Risks**: CREATE2 salt mining time. Record the salts in the script.
+- **Status**: DONE (2026-12-05). Isolated mode only; both hooks are `OwnedBaitHook` (see `DEVSTACK.md` section 7). Evidence in `STATUS.md`.
 
 ### F3. Public site
 
@@ -101,6 +102,7 @@ wagmi and viem are added in F6, pinned the same way.
   - No unverified link.
   - Lighthouse-equivalent budget: under 90 KB of compressed JavaScript per page.
   - End-to-end tests and axe pass at four viewports.
+- **Status**: IN PROGRESS (2026-12-05). All items met except the JavaScript budget, which the approved framework cannot meet; a replacement criterion is proposed in `STATUS.md`.
 
 ### F4. Documentation
 
