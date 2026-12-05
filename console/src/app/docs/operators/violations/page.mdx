@@ -1,0 +1,23 @@
+export const metadata = { title: "After a violation" };
+
+# After a violation
+
+## What has happened
+
+Your hook is Suspended, its strikes increased, and your whole bond is frozen. The swap that triggered it was undone.
+
+## Steps
+
+1. **Read the evidence.** `ViolationDetected` contains the pool, direction, amount, price limit, `hookData` hash, hallmark version, baseline, actual amount and bound. Reproduce the swap on a fork to find the cause.
+2. **Fix the cause.** If the code must change, it is a new hook: the code hash is pinned.
+3. **Wait.** After one day anyone can `settle` the frozen bond (20% to the reporter, 80% burned). You cannot recover it.
+4. **Reinstate.** Two days after suspension, `reinstate(hook)` returns it to Registered.
+5. **Bond and activate again.**
+
+## Common errors
+
+`ReinstateTooEarly(allowedAt)` before the two days pass; `InvalidStatus` if the hook is not Suspended.
+
+## Security considerations
+
+The third strike revokes the hook permanently; its label is never reused. Reporting your own hook recovers at most the 20% bounty.
