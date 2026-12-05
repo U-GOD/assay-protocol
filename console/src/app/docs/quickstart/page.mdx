@@ -1,0 +1,58 @@
+export const metadata = { title: "Quickstart" };
+
+# Quickstart
+
+See a guarded swap execute and a violation recorded, on your own machine, in about ten minutes.
+
+<Source kind="local" />
+
+## Purpose
+
+Run the real Assay contracts on a local Anvil chain with two demonstration hooks, and observe both outcomes that matter: an executed swap and a recorded violation.
+
+## Prerequisites
+
+- Foundry (`forge`, `anvil`, `cast`); the repository uses 1.9.0.
+- A clone of the repository with submodules: `git clone --recurse-submodules https://github.com/U-GOD/assay-protocol`.
+
+## Steps
+
+1. Start a local chain in one terminal:
+
+```
+anvil
+```
+
+2. Deploy the stack from `contracts/` in another terminal:
+
+```
+forge script script/DevStack.s.sol --rpc-url http://127.0.0.1:8545 --broadcast --unlocked \
+  --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+```
+
+3. Run the demonstration:
+
+```
+forge script script/DevStack.s.sol --sig "demo()" --rpc-url http://127.0.0.1:8545 --broadcast --unlocked \
+  --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+```
+
+## Expected output
+
+```
+steady outcome (0 = Executed): 0
+bait outcome (1 = ViolationRecorded): 1
+```
+
+The `steady` hook takes 10 bp, inside its 30 bp hallmark, so its swap executes. The `bait` hook is raised to 75 bp, so its swap is undone and a violation is recorded: `bait` is suspended and its bond frozen.
+
+## Common errors
+
+- `DevStack: local Anvil (chain id 31337) only`: the RPC URL is not a local Anvil.
+- `HookNotGuardable` on the demo: it already ran on this chain. Restart Anvil and deploy again.
+
+The full guide, with addresses, verification commands and reset, is [Local stack (DevStack)](/docs/developers/devstack).
+
+## Limitations
+
+The hooks are test fixtures, and ENS names resolve through local stand-ins. Nothing here touches a public network.
