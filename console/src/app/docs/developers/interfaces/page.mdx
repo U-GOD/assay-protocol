@@ -1,0 +1,52 @@
+export const metadata = { title: "Contract interfaces" };
+
+# Contract interfaces
+
+The functions integrators call. Signatures are from `contracts/src/interfaces`.
+
+## AssayRouter
+
+```solidity
+function swap(GuardedSwap calldata params)
+    external returns (Outcome outcome, uint256 amountIn, uint256 amountOut, uint256 inputRefund);
+```
+
+## AssayRegistry
+
+```solidity
+function register(string calldata label, address hook, Hallmark calldata hallmark, address recordsResolver) external;
+function activate(address hook) external;
+function proposeHallmark(address hook, Hallmark calldata hallmark) external;
+function setRecordsResolver(address hook, address recordsResolver) external;
+function reinstate(address hook) external;
+function retire(address hook) external;
+function guardView(address hook) external view returns (Status, Hallmark memory, bool codeMatches, bool bonded);
+function activeHallmark(address hook) external view returns (Hallmark memory);
+function pendingHallmark(address hook) external view returns (Hallmark memory hallmark, uint64 eta);
+function record(address hook) external view returns (HookRecord memory);
+function statusOf(address hook) external view returns (Status);
+function operatorOf(address hook) external view returns (address);
+function hookOfLabel(bytes32 labelHash) external view returns (address);
+function isNamer(address account, address namer) external view returns (bool);
+```
+
+`Status` is `None`, `Registered`, `Active`, `Suspended`, `Revoked` (0 to 4).
+
+## BondVault
+
+```solidity
+function bond(address hook) external payable;
+function beginUnbond(address hook) external;
+function cancelUnbond(address hook) external;
+function withdraw(address hook) external;
+function settle(address hook) external;
+function claim() external;
+function claimTo(address to) external;
+function isBonded(address hook) external view returns (bool);
+function bondOf(address hook) external view returns (Bond memory);
+function claimable(address account) external view returns (uint256);
+```
+
+## AssayResolver
+
+`resolve(bytes name, bytes data)` (ENSIP-10) and `canonicalHook(bytes name) returns (address hook, Status status)`. Records: [AssayResolver](/docs/architecture/resolver).
