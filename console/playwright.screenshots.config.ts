@@ -10,7 +10,7 @@ export default defineConfig({
   outputDir: "test-results",
   reporter: [["list"]],
   timeout: 300_000,
-  use: { baseURL: "http://127.0.0.1:3102", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: "light" },
+  use: { baseURL: "http://127.0.0.1:3102", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, colorScheme: "light", reducedMotion: "reduce" },
   webServer: [
     { command: "pnpm start:sdk", url: "http://127.0.0.1:3102", reuseExistingServer: false, timeout: 120_000 },
     { command: "anvil --host 127.0.0.1 --port 8545 --silent", port: 8545, reuseExistingServer: true, timeout: 60_000 },
