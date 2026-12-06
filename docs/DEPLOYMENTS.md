@@ -76,7 +76,51 @@ These appear in the ENS documentation and in `contracts/deployments/sepolia` on 
 
 ## Assay deployments
 
-None. No Assay contract has been deployed to any live network. Deployment requires the maintainer's approval (see `docs/IMPLEMENTATION_PLAN.md`, milestone M4.4).
+### Sepolia (chain 11155111), deployed 2026-12-06
+
+Deployed with the maintainer's approval (M4.4), following `docs/RELEASE.md` section 2. Phase 1 used 127,458 gas, phase 2 58,804,747 gas in 11 transactions, the same as both fork rehearsals. `check()` passed after phase 2, and the demo `check()` returned both hooks active. Manifests: `contracts/deployments/sepolia.json` and `contracts/deployments/sepolia-demo.json`. Nothing is deployed on Ethereum mainnet.
+
+| Contract | Address | Runtime code hash |
+|---|---|---|
+| AssayRegistry | `0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F` | `0x5d03532d38d8b72a5c56ed2a6c6c31eb83c47c0ab7c4e334cc72af0003e38266` |
+| BondVault | `0x7710509f33D310C132bAC4bD5A666dB27AFfD9B0` | `0xd151a2bcca07cca02b23500525c33f3b449b68d0d550d8c564bd6ce48438fc82` |
+| AssayResolver | `0x36F4E39AaB1Af3111D1A79aB8f153e8A34B9d966` | `0x73b6d227f1f2366223a3bc7d55c351e92babb6c0910f8a9a950afafc55ab85d9` |
+| AssayRouter | `0xe1E3e0db4A969a2695784c8b2E824c4b7386DC2C` | `0x2d2399a35ed8001ba18876905eb07a5950a87a175b674dfc3b9670474f3bed3a` |
+| Review resolver (ERC-1967 proxy) | `0x16caA404d96D2388A33E062b31f85cd5EAE32CDb` | `0xbe9b134a80964cfc56296969a5847cf361c6e214365fb210324ada41b9c55b5a` |
+| Review resolver implementation (live ENS `PermissionedResolver`) | `0x115eb53F0c60696633855F90b138178Fb40b2b2C` | |
+
+Parent name `assay.eth`, token id `43378946746703824798663506605516892964776486874072218536218210749752325177344`, expiry 2111905728 on-chain. `deploymentBlock` 12281192. Deployer `0x277DcB2e1130711029ba35d7bdf414328d5105EC`, review administrator `0x2deC9a68C72F6157D367E84f9bA414F2ab80AF7D`.
+
+| Phase | Transaction | Block | What |
+|---|---|---|---|
+| 1 | `0x3fbcfec31d29b6eea04e6d5b1c70292e9bbb81ba4083a0a4ddb13576c8f5de3a` | 12281186 | commit |
+| 2 | `0xc16201b896c76dd74207802b8de1272cf45610a842544abd6221883ce2e55628` | 12281196 | create ERC1967Proxy |
+| 2 | `0x2cb8b7819930cf1d3b50349a2eb0faebc5b9ef01fead674768580102874de38e` | 12281197 | create AssayRegistry |
+| 2 | `0x856be1a55a731f2a856121e79bedead67b81341d81b794e640ba4c4d3b887696` | 12281198 | create BondVault |
+| 2 | `0x02a0e1b82243877ecdb3f63badb181661318e644fbc4b840672f672fb902a5cd` | 12281199 | create AssayResolver |
+| 2 | `0xdaf67919232cbf8ada74492335a682f3c0e6332f4ee1f01f21b3aebf05a9f8f5` | 12281200 | create AssayRouter |
+| 2 | `0x81e5dfbc4cc4c29520eb894887f04e2859e649a3dc44c44c9a3b271f1d2a5b1b` | 12281201 | AssayRegistry.initialize |
+| 2 | `0x692c2735aa28d1f8d32cf2fb194837d0cf33672b672c993a4b3791581619b092` | 12281202 | MockUSDC.mint (registration price) |
+| 2 | `0xedc5287f063fb512eaeac4a9c0bd15d0279ef0e64e34261d5f89f98870a3d267` | 12281203 | MockUSDC.approve (to the ETHRegistrar) |
+| 2 | `0x15e80d81eb09bc1d01682e925656d59c069290eb2e19e5136a8d911aa7eedd3b` | 12281204 | ETHRegistrar.register (`assay.eth`, owner AssayRegistry) |
+| 2 | `0xa5613d409c2725e7faccdf3daedb36a632a6d2b3cc0acf257648046a09cb9333` | 12281205 | review resolver: administrator role to `REVIEW_ADMIN` |
+| 2 | `0x554e0c02b8e4a02a10dd76210a60e93a543ede0500eadac7ea3067ebbcb818f7` | 12281206 | review resolver: deployer gives up the administrator role |
+
+Demo stack (`deployments/sepolia-demo.json`):
+
+| Item | Address |
+|---|---|
+| DEMA (token0) | `0xB44E2D11FEcAF05937F62f6ff9de51F732DeA94e` |
+| DEMB (token1) | `0xDA199B7e967761a3a1E134FB905E021e42bb6a01` |
+| Liquidity router (v4 `PoolModifyLiquidityTest`) | `0xC1798F232b74aa9682210c202C4eeca7793586Ea` |
+| `steady.assay.eth` (`AssayDemoHook`, 10 bp at deployment) | `0xC81BBDac9Ca92be418fbEC4E0dE2EF382944c044`, pool `0x0333d16a3f2eef7faf5ac89d06a699586c86238d405577b56433ab217ca2423d` |
+| `bait.assay.eth` (`AssayDemoHook`, 0 bp at deployment) | `0xB7b9Ad5AbAAda7eE54DEBbd77951E2971ec78044`, pool `0xa359a553a2c289aa11a43e93e066deb58366f3691bc4834b62d191e652d6fb17` |
+
+Demo stack: 23 transactions, blocks 12281227 to 12281250, 29,805,665 gas, two bonds of 0.05 ETH.
+
+The manifest's `parentExpiry` (2111905572) comes from forge's simulation before broadcast, 156 seconds earlier than the registration that was mined; the on-chain expiry above, returned by `check()`, is authoritative.
+
+The demo stack was deployed with one trader in `DEMO_TRADERS`, so it sent 23 transactions instead of the rehearsal's 25 (two fewer token mints).
 
 The deployment procedure is `contracts/script/Deploy.s.sol` (M4.1; usage in its contract notice and the plan). Its preflight requires the runtime code hashes recorded above for the PoolManager, RootRegistry, ETHRegistry, ETHRegistrar, MockUSDC, UniversalHelper and the PermissionedResolver implementation; a changed hash stops the deployment. A deployment writes `contracts/deployments/sepolia.json` (deployer, first nonce, every address, ENS commitment, parent token id and expiry, and `deploymentBlock`); after a live deployment its addresses and code hashes are copied here.
 
