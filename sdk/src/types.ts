@@ -1,6 +1,6 @@
 // Public types of the SDK. This is docs/frontend/SDK_BOUNDARY.md section 3, version 2 (2026-12-05, M4.2).
-// Version 1 is mirrored by console/src/protocol/boundary.ts; the console moves to version 2 in F7. Differences
-// from version 1, all recorded in SDK_BOUNDARY.md section 5:
+// console/src/protocol/boundary.ts is identical below its header (F7; checked by the console's unit tests).
+// Differences from version 1, all recorded in SDK_BOUNDARY.md section 5:
 //   - ProtocolError gains "deployment", "token" and "invalid-request" kinds;
 //   - SwapPreview gains `stateHash`, and AssayProtocol gains `isPreviewCurrent` (stale previews);
 //   - decodeSwapReceipt is asynchronous and takes the receipt's block number and the request: an executed swap's
