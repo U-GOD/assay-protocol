@@ -1,6 +1,7 @@
 // The console's only view of the protocol. Types only; no logic.
-// Mirrors docs/frontend/SDK_BOUNDARY.md section 3 exactly (maintainer decision FD-1): change that document
-// first, then this file. Implementations: the SDK adapter (M4.2, Cursor) or the labeled fixture adapter.
+// Mirrors docs/frontend/SDK_BOUNDARY.md section 3, version 2 (maintainer decision FD-1): change that document first,
+// then this file. Identical to sdk/src/types.ts below this header (checked by tests/unit/boundary.test.ts).
+// Implementations: the SDK adapter (sdk-adapter.ts) or the labeled fixture adapter.
 
 export type Address = `0x${string}`;
 export type Hash = `0x${string}`;
@@ -76,7 +77,14 @@ export type ProtocolError =
   | { kind: "non-conforming"; reason: NonConformity }
   | { kind: "registry" | "vault"; name: string; detail?: Record<string, bigint | number | string> }
   | { kind: "wallet"; message: string } | { kind: "rpc"; message: string; retryable: boolean }
-  | { kind: "unknown"; data?: Hash };
+  | { kind: "unknown"; data?: Hash }
+  // v2. The deployment cannot be used: wrong chain, no code at a manifest address, contracts not wired to each
+  // other, required configuration missing, or an RPC without a method the SDK needs.
+  | { kind: "deployment"; reason: "wrong-chain" | "missing-code" | "wiring" | "not-configured" | "unsupported-rpc"; message: string }
+  // v2. The input token could not be pulled: balance too low, or the token's transferFrom failed.
+  | { kind: "token"; reason: "insufficient-balance" | "transfer-failed"; token?: Address }
+  // v2. The request itself is malformed (address format, unknown pool, negative amount). Nothing was sent.
+  | { kind: "invalid-request"; message: string };
 
 export type SwapOutcome =
   | { kind: "executed"; amountIn: bigint; amountOut: bigint; inputRefund: bigint; measurement: Measurement }
@@ -88,6 +96,14 @@ export interface SwapPreview extends Provenance {
   predicted: SwapOutcome;                                           // from simulation; never shown as final
   baselineAvailable: boolean;                                       // false when only eth_call was possible
   needsApproval?: { token: Address; amount: bigint };
+  stateHash: Hash;                                                  // v2: the state the prediction depends on
+}
+
+/** v2: a receipt as the SDK needs it. viem's TransactionReceipt satisfies it. */
+export interface ReceiptInput {
+  logs: readonly { address: Address; topics: readonly Hash[]; data: Hash; logIndex?: number | null }[];
+  status: "success" | "reverted";
+  blockNumber: bigint;
 }
 
 export interface TxRequest { to: Address; data: Hash; value: bigint }
@@ -122,6 +138,7 @@ export interface AssayProtocol {
   buildApproval(token: Address, amount: bigint): TxRequest;
   buildSwap(request: SwapRequest): TxRequest;
   buildSettle(hook: Address): TxRequest;
-  decodeSwapReceipt(receipt: { logs: readonly { address: Address; topics: readonly Hash[]; data: Hash }[]; status: "success" | "reverted" }): SwapOutcome;
+  decodeSwapReceipt(receipt: ReceiptInput, request: SwapRequest): Promise<SwapOutcome>;   // v2
+  isPreviewCurrent(request: SwapRequest, preview: SwapPreview): Promise<boolean>;         // v2
   decodeError(error: unknown): ProtocolError;
 }
