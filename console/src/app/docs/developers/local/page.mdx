@@ -23,7 +23,30 @@ The application reads protocol data only through the SDK boundary. `NEXT_PUBLIC_
 | --- | --- |
 | unset | No protocol data. The application says so and makes no requests. |
 | `fixture` | Development fixtures, with the persistent banner "Development fixture data. Not protocol state." |
-| `sdk` | The SDK adapter against a configured network (planned, after the SDK) |
+| `sdk` | The SDK (`sdk/`) against the deployment in a manifest, read and sent through local Anvil. See below |
+
+## Local demo with the real SDK
+
+The `sdk` build runs the application against the repository's contracts through the SDK. Today that means the local DevStack deployment: no public deployment exists.
+
+1. Start a fresh `anvil` and deploy DevStack, as in [Local stack (DevStack)](/docs/developers/devstack). This writes `contracts/deployments/local.json`.
+2. Build and serve, from the repository root:
+
+```
+pnpm --filter console build:sdk
+pnpm --filter console start:sdk
+```
+
+3. Open `http://localhost:3102/app/swap` and connect a browser wallet on chain 31337 at `http://127.0.0.1:8545`, with an account DevStack funded (Anvil accounts 1 to 3 hold DEMA and DEMB).
+
+`build:sdk` builds the SDK, then inlines the manifest given by `ASSAY_MANIFEST` (default `contracts/deployments/local.json`); the build fails if there is none. Every address comes from that manifest, and the SDK checks it against the chain before any read: chain id, code at each address, and how the contracts point at each other. If Anvil is restarted without DevStack, the application says the deployment cannot be used instead of showing data.
+
+What the swap screen does in this build:
+- the simulation runs the approval and the guarded swap together with `eth_simulateV1` at the current block, so a violation or a refusal is predicted before anything is signed;
+- before sending, the SDK checks that the state the simulation used (the hook's guard state, the pool's price and liquidity, your balance and allowance) is unchanged; if it changed, nothing is sent and the swap is simulated again;
+- the outcome after inclusion is decoded from the receipt's events, with the hallmark that was in force at that swap.
+
+To reproduce the demonstration on the home page: swap 1 DEMA through `steady` (executes), then raise `bait`'s fee with `cast send <bait> 'setFeeBps(uint256)' 75 --unlocked --from <any Anvil account> --rpc-url http://127.0.0.1:8545` and swap 1 DEMA through `bait` (violation recorded; the hook page then shows it suspended with its bond frozen). The `bait` hook is a test fixture that lets anyone change its fee.
 
 ## Fixture scenarios
 
@@ -64,8 +87,12 @@ Fixture mode never connects to any other chain, and a production build without `
 pnpm --filter console typecheck
 pnpm --filter console test
 pnpm --filter console build
+pnpm --filter console build:fixture
+pnpm --filter console build:sdk
 pnpm --filter console report:js
 pnpm --filter console e2e
 ```
+
+`e2e` serves all three builds. `sdk.spec.ts` runs the real swap flow on the Anvil at port 8545, deploying DevStack there if it is not deployed yet, and restores the chain afterwards. It needs a fresh Anvil or one with the DevStack deployment unchanged.
 
 `report:js` prints the shared framework JavaScript, each page's own JavaScript, and the total, and fails if a page's own JavaScript exceeds 30 KB compressed.
