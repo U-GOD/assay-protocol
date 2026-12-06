@@ -341,3 +341,10 @@ Template:
 - Ready for Cursor: review of M4.2 and F7.
 - Ready for DeepSeek: none.
 - Notes: the real end-to-end demo can be recorded on local Anvil (steps in the frontend handoff). Nothing deployed, broadcast to a public network, or pushed.
+
+### 2026-12-06, Claude Code (sixteenth entry: M4.4 preparation and release)
+- Last completed: M4.4 prepared and rehearsed, not deployed. `Deploy.s.sol` writes `deploymentBlock` and has the DR-04, DR-05 (a) and DR-07 fixes; `SepoliaDemo.s.sol` with `AssayDemoHook` builds the Sepolia demo stack; `sepolia-fork-rehearsal.sh` runs the whole sequence on a local fork; the console has Sepolia builds (PublicNode, `eth_simulateV1`); the SDK reports ENS names on public deployments with the deployed resolver's canonical check. Release checklist, command sheet and test results: `docs/RELEASE.md`. Demo guide: `docs/DEMO.md`.
+- Commits: deferred while Cursor's Git extension (Windows) ran Sync Changes after each commit (`git.confirmSync` false). After the maintainer closed Cursor on 2026-12-06, the release work was committed one file per commit on local `main`; nothing was pushed by Claude Code.
+- Correction to the fourteenth and fifteenth entries: they say nothing was pushed. Commits up to `f4af200` were pushed to `origin/main` by that Cursor sync, not by Claude Code (Cursor log `vscode.git/Git.log`, 2026-12-05 22:43, 23:41 and 2026-12-06 00:50).
+- Open: B3 (approval for the Sepolia transactions). B9 closed: the maintainer confirmed the keystore address equals `DEPLOYER` and control of `REVIEW_ADMIN`. The deployer is funded (0.4049 ETH); the demo trader needs about 0.01 Sepolia ETH for gas.
+- Notes: nothing broadcast to a public network.
