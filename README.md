@@ -1,8 +1,38 @@
 # Assay
 
-Assay measures Uniswap v4 hook behavior against declared bounds. A hook operator publishes a bound (a "hallmark") under an ENSv2 name and backs it with a bond. Swaps routed through Assay are compared, in the same transaction, against an exact hook-free baseline computed from the pool's own state. A swap that stays within the bound settles. A swap that breaks it does not settle, and the breach is recorded on-chain as a violation, without an oracle or committee.
+**On-chain execution assurance for Uniswap v4.**
 
-Status: early implementation. `CurveMeter`, `AssayRegistry`, `BondVault` and `AssayRouter` are implemented and tested, including the router's adversarial gate (G2), meter equivalence with the deployed Sepolia PoolManager (G4), and the full lifecycle with the real contracts. `AssayResolver` is implemented and tested, including through the live ENSv2 Universal Resolver on a Sepolia fork. Nothing is deployed. See [Current implementation status](#17-current-implementation-status).
+A Uniswap v4 hook can advertise one cost and impose another. Assay makes the advertised cost enforceable. A hook operator declares a **hallmark**, the most the hook may cost a trader, under an ENSv2 name, and backs it with an ETH bond. Every swap sent through `AssayRouter` is measured, in the same transaction, against an exact hook-free baseline computed from the pool's own state. Within the bound, the swap settles. Past it, the swap is undone, nothing moves, and the violation is recorded on-chain: the hook is suspended and its bond frozen. No oracle, committee or off-chain monitor is involved.
+
+<p align="center">
+  <img src="docs/assets/screenshots/06-violation-recorded.png" alt="The console after a guarded swap through the bait hook: Violation recorded, the swap was undone and no tokens moved, measured 45 bp past the bound" width="880">
+  <br><sub>A recorded violation in the console. Local Anvil demo (DevStack), real contracts and SDK, not a public network.</sub>
+</p>
+
+**Status (2026-12-06).** The contracts, the TypeScript SDK and the console are implemented and tested. The full user journey (honest swap, predicted and recorded violation, suspension, frozen bond) runs in a real browser against the repository's contracts on local Anvil, and against a local fork of Sepolia. **Nothing is deployed on a public network yet.** The Sepolia deployment and demo stack are prepared and rehearsed on a fork, and wait for the maintainer's approval ([`docs/RELEASE.md`](docs/RELEASE.md)). No external audit has been performed.
+
+| | |
+|---|---|
+| ![Landing page](docs/assets/screenshots/01-landing.png) | ![An honest hook's guarded swap: executed within the hallmark, measurement decoded from the receipt](docs/assets/screenshots/04-honest-swap-executed.png) |
+| The public site | An honest hook: executed within the hallmark |
+| ![The bait hook's page: suspended, bond frozen](docs/assets/screenshots/07-hook-suspended-bond-frozen.png) | ![Activity read from chain events](docs/assets/screenshots/08-activity.png) |
+| After the violation: suspended, bond frozen | Activity, read from chain events |
+
+All screenshots are captured from the running console against local Anvil (`pnpm screenshots` in `console/`); every value comes from the chain.
+
+## Quick demo (local, about 5 minutes)
+
+Requirements: Foundry 1.9, Node 20 or later, pnpm, and the submodules (`git submodule update --init --recursive`).
+
+```
+anvil                                                         # terminal 1
+cd contracts                                                  # terminal 2
+forge script script/DevStack.s.sol --rpc-url http://127.0.0.1:8545 --broadcast --unlocked \
+  --sender 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+cd .. && pnpm install && cd console && pnpm build:sdk && pnpm start:sdk
+```
+
+Open `http://127.0.0.1:3102/app`. DevStack deploys the Assay contracts, a fresh PoolManager, two demo tokens and two hooks, `steady` (takes 10 bp) and `bait`, both declaring at most 30 bp of extra cost. Connect a browser wallet on Anvil (chain 31337, Anvil account 1), swap through `steady`, raise `bait` to 75 bp, and swap through it: the console predicts the violation before signing, and the receipt shows it recorded. The recording guide is [`docs/DEMO.md`](docs/DEMO.md); the stack is described in [`docs/frontend/DEVSTACK.md`](docs/frontend/DEVSTACK.md).
 
 ## Contents
 
@@ -71,7 +101,9 @@ Non-goals: protecting swaps that do not go through the Assay router, multi-hop r
 | `BondVault` | Native ETH bonds, unbonding, freezing, bounty accounting, burn | Implemented and tested |
 | `AssayResolver` | ENSIP-10 resolver serving records computed from registry and vault state | Implemented and tested, including on a Sepolia fork; reviewed (internal and independent; no external audit) |
 | Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Setup script written and tested on a fork (M3.2); not deployed |
-| SDK, indexer, agents | TypeScript tooling and agents built on the contracts | Planned |
+| SDK (`sdk/`) | TypeScript reads, simulation (`eth_simulateV1`), transaction builders and receipt decoding, from a deployment manifest | Implemented and tested |
+| Console (`console/`) | Site, documentation and application: hooks, activity, guarded swap with a browser wallet | Implemented and tested in a browser |
+| Indexer, agents | Off-chain tooling built on the contracts | Planned |
 
 ## 6. Detailed architecture
 
@@ -211,7 +243,7 @@ Design points confirmed on the fork:
 ## 11. Trust assumptions and limitations
 
 - The guarantee applies only to swaps executed through `AssayRouter`. A hook can behave differently on other execution paths.
-- The baseline is only as correct as `CurveMeter`. A meter defect could cause a false violation; mitigations are the differential evidence, a planned equivalence test against the deployed Sepolia PoolManager, and an optional fault-proof milestone.
+- The baseline is only as correct as `CurveMeter`. A meter defect could cause a false violation; mitigations are the differential evidence, the equivalence tests against the deployed Sepolia PoolManager (G4), and an optional fault-proof milestone.
 - The ENSv2 Sepolia deployment has changed before. Addresses are pinned with code hashes in [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) and must be re-checked before use.
 - The parent ENS name is held by `AssayRegistry`. Anyone can renew it through the ENS registrar, and it will be registered for several years at deployment (D-025). If it still lapsed, every hook name would stop resolving, and after the 28-day grace period anyone could register the label and serve forged records under the same names. Canonical checks reject them; clients that skip the check do not. Guarded swaps, bonds and slashing do not depend on ENS.
 - Anyone can create a Uniswap v4 pool that uses a registered hook, and traders choose `hookData`. The router refuses pools whose static LP fee exceeds the hallmark, but it measures everything else the hook does in any pool with any `hookData`. Operators must restrict unsupported pools in `beforeInitialize` and cap every input-dependent cost (fees from `hookData`, oracles, volatility, public configuration) inside the hallmark. Otherwise a third party can cause a violation and earn the bounty. See [`docs/OPERATORS.md`](docs/OPERATORS.md).
@@ -232,110 +264,112 @@ Design points confirmed on the fork:
 ## 13. Repository structure
 
 ```
-AGENTS.md                    shared rules for all coding agents (read first)
-CLAUDE.md                    Claude Code specific responsibilities
-.hackathonos/                HackathonOS bridge file
+AGENTS.md, CLAUDE.md         rules for coding agents and contributors (read first)
 contracts/                   Foundry project
-  foundry.toml               compiler and test settings
-  script/                    deployment and review resolver setup (not broadcast without approval)
-  lib/v4-core/               Uniswap v4-core submodule (pinned)
   src/meter/CurveMeter.sol   hook-free baseline library (BUSL-1.1)
   src/registry/              AssayRegistry, AssayResolver
   src/router/                AssayRouter
   src/vault/                 BondVault
   src/interfaces/            registry, router, vault and minimal ENSv2 interfaces
-  test/meter/                differential and bounds suites
-  test/registry/             registry, resolver and hook-scope tests
-  test/router/               functional, adversarial (G2), boundary fuzz and gas tests
-  test/vault/                vault unit, reentrancy and invariant tests
-  test/integration/          full lifecycle with the real contracts
-  test/fork/                 meter suites on the deployed Sepolia PoolManager; live ENSv2 and review resolver suites (need SEPOLIA_RPC_URL)
-  test/review/               security review reproductions and regression checks
-  test/fixtures/             adversarial hooks and tokens
-  test/utils/                executor, fee-only hook, meter harness, mock vault, namer stubs
+  script/Deploy.s.sol        two-phase Sepolia deployment (ENS commit, then create, wire, register)
+  script/SepoliaDemo.s.sol   Sepolia demo stack: tokens, two AssayDemoHooks, pools, register, bond, activate
+  script/DevStack.s.sol      local Anvil stack for development and the console
+  script/sepolia-fork-rehearsal.sh   the whole Sepolia sequence on a local fork, nothing sent
+  test/                      meter, registry, router, vault, integration, fork, review and script suites
+  lib/v4-core/               Uniswap v4-core submodule (pinned)
+sdk/                         TypeScript SDK (@assay/sdk): reads, simulation, transaction builders, receipt decoding
+console/                     Next.js site, documentation (64 pages) and application
 docs/
-  IMPLEMENTATION_PLAN.md     specification, invariants, milestones, task packages
+  IMPLEMENTATION_PLAN.md     specification, invariants, milestones
   DECISIONS.md               binding architectural decisions
-  STATUS.md                  task status, open questions, handoff log
+  STATUS.md                  task status and test log
+  DEPLOYMENTS.md             pinned external addresses, deployment runbook, gas and funding
+  RELEASE.md                 release checklist and the Sepolia command sheet
+  DEMO.md                    demo recording guide
   OPERATORS.md               operator guarantees, obligations and bond rules
-  reviews/                   security reviews and remediation records
-  DEPLOYMENTS.md             pinned external addresses and code hashes
-  feasibility/               G1 and G3 feasibility records
+  frontend/                  console architecture, DevStack, SDK boundary, frontend status
+  reviews/                   security and deployment reviews
+  assets/screenshots/        README screenshots
 research/feasibility/        archived spike sources and logs (not built)
 ```
 
-`sdk/`, `indexer/`, `agents/` and the console are planned and will be added by their milestones.
-
 ## 14. Technology stack
 
-- Solidity 0.8.26, EVM `cancun`, `via_ir` (the meter loop needs it).
-- Foundry (forge, cast, anvil). Verified with forge 1.9.0.
-- Uniswap v4-core at `bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6`, which also provides forge-std, solmate and OpenZeppelin as nested submodules.
-- ENSv2 on Ethereum Sepolia (live contracts; no ENS source is imported).
-- Planned: TypeScript with viem, pnpm and vitest for the SDK, indexer and agents.
+- Contracts: Solidity 0.8.26, EVM `cancun`, `via_ir`; Foundry 1.9.0; Uniswap v4-core at `bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6` (also provides forge-std, solmate and OpenZeppelin).
+- ENSv2 on Ethereum Sepolia (live contracts, pinned by code hash; no ENS source is imported).
+- SDK: TypeScript 6, viem 2.58. Previews use `eth_simulateV1`.
+- Console: Next.js 16, React 19, wagmi 3 (injected and EIP-6963 wallets only), TanStack Query; Playwright and Vitest for tests.
+- pnpm workspace; Node 20 or later.
 
 ## 15. Development setup
-
-Requirements: git and Foundry.
 
 ```
 git clone https://github.com/U-GOD/assay-protocol.git
 cd assay-protocol
 git submodule update --init --recursive
-cd contracts
-forge build
+pnpm install
+cd contracts && forge build
 ```
 
-Fork tests (added in later milestones) read a Sepolia RPC endpoint from `SEPOLIA_RPC_URL`. Never commit RPC keys or private keys; `.env` files are ignored.
+Fork suites and Sepolia scripts read `SEPOLIA_RPC_URL` from `.env` (template: `.env.example`; `.env` is ignored by git). Never commit RPC keys or private keys. Deployments sign with a Foundry keystore, never a key in `.env`.
 
 ## 16. Build and test
 
-Run from `contracts/`:
-
 ```
-forge build
-forge test                                                     # default profile
-forge test --mc CurveMeterBoundsTest -vv                       # one suite
-FOUNDRY_PROFILE=deep forge test --mt test_campaign_ -vv -j 4   # 20 x 5,000 random cases
-ASSAY_DIFF_CASES=1000 forge test --mt test_campaign_ -vv       # custom batch size
+cd contracts
+forge test                                        # offline suites
+forge test --match-path "test/fork/*"             # Sepolia fork suites (need SEPOLIA_RPC_URL)
+FOUNDRY_PROFILE=deep forge test --mt test_campaign_ -vv -j 4   # 100,000-case meter campaign
+
+cd ../sdk
+pnpm test                                         # unit
+pnpm test:integration                             # against local Anvil and the repository contracts
+
+cd ../console
+pnpm typecheck && pnpm test                       # types, unit
+pnpm build && pnpm build:fixture && pnpm build:sdk && pnpm e2e   # browser suite (163 tests)
+pnpm build:sepolia-fork && pnpm e2e:sepolia-fork  # Sepolia build against a local fork (see docs/DEPLOYMENTS.md)
 ```
 
-The default profile runs 25 random cases per campaign batch (500 in total), 64 fuzz cases and three negative controls. The deep profile runs 100,000 cases. Each campaign batch logs its counts (compared swaps, mismatches, one-sided reverts, crossings, steps, meter gas).
+### Testing evidence
+
+Results recorded in [`docs/STATUS.md`](docs/STATUS.md) and [`docs/RELEASE.md`](docs/RELEASE.md):
+
+| What | Result |
+|---|---|
+| `CurveMeter` against the PoolManager | 217,988 of 217,988 swaps matched in the G1 campaign; 100,000-case campaign with 0 mismatches; equivalence with the deployed Sepolia PoolManager |
+| Contract suites | Offline suite, fork suites (live ENSv2 through the Universal Resolver, deployed PoolManager), adversarial router gate (G2), vault invariants, deployment dry runs |
+| Sepolia deployment | Both phases, `check()`, and the demo stack rehearsed on a local fork of Sepolia: 37 transactions, all successful |
+| SDK | Unit suite and integration suite against local Anvil |
+| Console | Unit tests, 163 browser tests (site, documentation, application, real swaps on Anvil), and 4 browser tests of the Sepolia build on a Sepolia fork |
 
 ## 17. Current implementation status
 
 | Milestone | Description | Status |
 |---|---|---|
-| G1, G3 | Feasibility spikes | Passed with restrictions (`docs/feasibility/`) |
-| M0.1 | Repository documentation | Complete |
-| M0.2 | Foundry scaffold and pinned dependencies | Complete |
-| M1.1 | `CurveMeter` | Tested |
-| M1.2 | Differential and bounds suites | Tested |
-| M2.1 | `AssayRegistry` | Tested |
-| M2.3 | `AssayRouter` and adversarial gate (G2) | Tested against a mock vault |
-| M2.2 | `BondVault` | Tested |
-| M2.4 | Deployed PoolManager equivalence, worst-case gas, caps (G4) | Tested; caps final (D-018) |
-| M2.5 | Core lifecycle integration | Tested |
-| M2.6 | Phase 2 security review | Reviewed (internal; no external audit) |
-| M3.1, M3.3 | `AssayResolver` and ENS fork suite | Reviewed (internal and independent; no external audit) |
-| M3.2 | Review resolver setup script | Tested on a fork |
-| M3.4 | Parent name renewal | Decided (D-025) |
-| M4.1 | Deployment scripts | Tested in a fork dry run; not deployed |
-| M4.2 to M4.5, M5.x | SDK, live deployment, indexer, agents | Not started |
+| G1 to G4 | Feasibility and gates | Passed (G1 and G3 with restrictions, `docs/feasibility/`) |
+| M1 | `CurveMeter` and its differential suites | Tested |
+| M2 | `AssayRegistry`, `BondVault`, `AssayRouter`, lifecycle, security review | Tested; reviewed internally |
+| M3 | `AssayResolver`, ENS fork suite, review resolver setup, parent renewal | Tested; reviewed internally and by a separate model instance |
+| M4.1 | Deployment scripts and review | Tested on a fork |
+| M4.2 | SDK | Tested (unit and local Anvil integration) |
+| F1 to F7 | Console: design system, DevStack, site, documentation, read-only screens, guarded swap, real SDK integration | Tested in a real browser on local Anvil |
+| M4.4 | Sepolia deployment and demo stack | Prepared and rehearsed on a fork; **not deployed**, awaiting approval |
+| M4.5, M5.x | Indexer, agents | Not started |
 
-The authoritative and current status, including test results, is in [`docs/STATUS.md`](docs/STATUS.md).
+The authoritative status, with test results, is [`docs/STATUS.md`](docs/STATUS.md).
 
 ## 18. Roadmap
 
-1. Sepolia deployment, after approval and the two deployment decisions (parent registration duration, review resolver administrator).
-2. SDK (including a TypeScript port of the meter) and indexer.
-3. Agents and demonstration.
+1. Sepolia deployment and demo stack (M4.4), after the maintainer's approval: [`docs/RELEASE.md`](docs/RELEASE.md).
+2. Reviews and operator transaction builders in the SDK.
+3. Indexer and agents.
 
 ## 19. Security considerations
 
 - No audit has been performed. Do not use this code with real value. An internal review (M2.6, [`docs/reviews/M2.6-security-review.md`](docs/reviews/M2.6-security-review.md)) found five issues, including one critical. Four are fixed with regression tests; the fifth (bounty front-running) is mitigated, with a documented residual risk. The fixes were re-reviewed internally ([`docs/reviews/M2.6-remediation-review.md`](docs/reviews/M2.6-remediation-review.md)). An internal review of the ENS integration ([`docs/reviews/M3-resolver-review.md`](docs/reviews/M3-resolver-review.md)) found two Low issues in the canonical check, both fixed. An independent review ([`docs/reviews/M3-independent-review.md`](docs/reviews/M3-independent-review.md)) found three Low issues and one informational issue, fixed and re-reviewed, and one Low issue that depends on a maintainer decision (the review resolver administrator can write any reviewer's record while it holds the role). The independent reviewer was a separate instance of the same AI model, not an external auditor.
 - `CurveMeter` is derived from v4-core `Pool.sol`, licensed BUSL-1.1 until its Change Date (the earlier of 2027-06-15 or a licensor-specified date). Assay deploys it to testnets only before then (decision D-004).
-- Protocol invariants I-1 to I-14 are listed in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) section 4; each milestone names the tests that cover them.
+- Protocol invariants I-1 to I-18 are listed in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) section 4; each milestone names the tests that cover them.
 - Measurement failures are never evidence. A violation can only come from a complete, clean measurement made by the router's own code.
 - Please report vulnerabilities privately to the maintainer through GitHub rather than in a public issue.
 
