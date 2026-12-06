@@ -99,6 +99,12 @@ describe("read errors", () => {
     expect(isRetryable(new Error("x"))).toBe(false);
     expect(describeReadError(new Error("x"))).toBe("Protocol data could not be read.");
   });
+  it("says when the configured deployment is not on the chain, rather than showing an empty protocol", () => {
+    const text = describeReadError({ kind: "deployment", reason: "missing-code", message: "No contract code at the router address." });
+    expect(text).toMatch(/^The Assay contracts are not deployed at the configured addresses/);
+    expect(text).toContain("No contract code at the router address.");
+    expect(isRetryable({ kind: "deployment", reason: "wrong-chain", message: "x" })).toBe(false);
+  });
 });
 
 describe("fixtures", () => {
