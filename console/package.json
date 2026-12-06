@@ -10,12 +10,18 @@
     "build": "pnpm --filter @assay/sdk build && next build",
     "build:fixture": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=fixture ASSAY_DIST_DIR=.next-fixture next build",
     "build:sdk": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_DIST_DIR=.next-sdk next build",
+    "build:sepolia": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_MANIFEST=../contracts/deployments/sepolia.json ASSAY_DIST_DIR=.next-sepolia next build",
+    "build:sepolia-fork": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_MANIFEST=../contracts/deployments/dry-run/sepolia-fork.json NEXT_PUBLIC_SEPOLIA_RPC_URL=http://127.0.0.1:8556 ASSAY_DIST_DIR=.next-sepolia-fork next build",
     "start": "next start --port 3100",
     "start:fixture": "ASSAY_DIST_DIR=.next-fixture next start --port 3101",
     "start:sdk": "ASSAY_DIST_DIR=.next-sdk next start --port 3102",
+    "start:sepolia": "ASSAY_DIST_DIR=.next-sepolia next start --port 3104",
+    "start:sepolia-fork": "ASSAY_DIST_DIR=.next-sepolia-fork next start --port 3103",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:sepolia-fork": "playwright test --config playwright.sepolia-fork.config.ts",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
     "report:js": "node scripts/js-report.mjs"
   },
   "dependencies": {
