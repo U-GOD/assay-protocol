@@ -24,7 +24,7 @@ export function SiteFooter() {
         </nav>
         <p className={styles.legal}>
           Contracts are MIT licensed, except CurveMeter, which is BUSL-1.1 because it derives from Uniswap v4-core.
-          No external audit has been performed. Nothing is deployed on a public network yet.
+          No external audit has been performed. Deployed on Sepolia, a test network; nothing is deployed on Ethereum mainnet.
         </p>
       </div>
     </footer>
