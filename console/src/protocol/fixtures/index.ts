@@ -131,6 +131,11 @@ export function createFixtureProtocol(scenario: FixtureScenario = "default"): As
     return r.zeroForOne ? pool.currency0 : pool.currency1;
   };
 
+  const allowanceOf = (r: Parameters<AssayProtocol["previewSwap"]>[0]) =>
+    allowance.get(`${inputToken(r).address.toLowerCase()}:${r.account.toLowerCase()}`) ?? 0n;
+  /** The fixture's only state that changes is the allowance, so that is what a preview depends on. Not a hash. */
+  const fixtureState = (r: Parameters<AssayProtocol["previewSwap"]>[0]): `0x${string}` => `0x${allowanceOf(r).toString(16).padStart(64, "0")}`;
+
   const summary = ({ codeHash, codeMatches, recordsResolver, permissions, bond, suspendedAt, reinstateAt, revocation, canonical, ...s }: (typeof hooks)[number]): HookSummary => s;
   const same = (a: Address, b: Address) => a.toLowerCase() === b.toLowerCase();
 
@@ -167,7 +172,7 @@ export function createFixtureProtocol(scenario: FixtureScenario = "default"): As
         const predicted = predict(request);
         const token = inputToken(request);
         const needed = request.mode === "exact-input" ? request.amount : request.limit;
-        const have = allowance.get(`${token.address.toLowerCase()}:${request.account.toLowerCase()}`) ?? 0n;
+        const have = allowanceOf(request);
         const callOnly = scenario === "call-only";
         return {
           source: "fixture" as const,
@@ -175,6 +180,7 @@ export function createFixtureProtocol(scenario: FixtureScenario = "default"): As
           blockNumber: data.SNAPSHOT_BLOCK,
           predicted,
           baselineAvailable: !callOnly,
+          stateHash: fixtureState(request),
           ...(predicted.kind !== "failed" && have < needed ? { needsApproval: { token: token.address, amount: needed } } : {}),
         };
       }),
@@ -190,7 +196,8 @@ export function createFixtureProtocol(scenario: FixtureScenario = "default"): As
       return noOp(network.contracts.router);
     },
     buildSettle: notAvailable,
-    decodeSwapReceipt: (receipt) => {
+    isPreviewCurrent: async (request, preview) => preview.stateHash === fixtureState(request),
+    decodeSwapReceipt: async (receipt) => {
       if (receipt.status === "reverted") return { kind: "failed", error: { kind: "unknown" } };
       return lastSwap ?? { kind: "failed", error: { kind: "unknown" } };
     },
