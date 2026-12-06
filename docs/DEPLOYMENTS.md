@@ -78,7 +78,7 @@ These appear in the ENS documentation and in `contracts/deployments/sepolia` on 
 
 None. No Assay contract has been deployed to any live network. Deployment requires the maintainer's approval (see `docs/IMPLEMENTATION_PLAN.md`, milestone M4.4).
 
-The deployment procedure is `contracts/script/Deploy.s.sol` (M4.1; usage in its contract notice and the plan). Its preflight requires the runtime code hashes recorded above for the PoolManager, RootRegistry, ETHRegistry, ETHRegistrar, MockUSDC, UniversalHelper and the PermissionedResolver implementation; a changed hash stops the deployment. A deployment writes `contracts/deployments/sepolia.json` (deployer, first nonce, every address, ENS commitment, parent token id and expiry); after a live deployment its addresses and code hashes are copied here.
+The deployment procedure is `contracts/script/Deploy.s.sol` (M4.1; usage in its contract notice and the plan). Its preflight requires the runtime code hashes recorded above for the PoolManager, RootRegistry, ETHRegistry, ETHRegistrar, MockUSDC, UniversalHelper and the PermissionedResolver implementation; a changed hash stops the deployment. A deployment writes `contracts/deployments/sepolia.json` (deployer, first nonce, every address, ENS commitment, parent token id and expiry, and `deploymentBlock`); after a live deployment its addresses and code hashes are copied here.
 
 ### Configuration
 
@@ -102,6 +102,11 @@ Connection settings and deployment parameters come from the environment; signing
    | `REVIEWERS`, `REVIEWER_IDS` | no | Initial reviewers, comma-separated, same length; default none. |
    | `DEPLOYMENT_FILE` | no | Manifest path relative to `contracts/`; default `deployments/sepolia.json`. |
    | `SEPOLIA_FORK_BLOCK` | no | Tests only: fork block for the fork suites. |
+   | `DEMO_OPERATOR` | demo stack only | Signing address for `SepoliaDemo.s.sol`; owns and operates the demo hooks and pays their bonds. |
+   | `DEMO_BOND` | no | Bond per demo hook in wei; default the vault's `MIN_BOND`. |
+   | `DEMO_TRADERS` | no | Accounts that receive demo tokens, comma-separated. |
+   | `DEMO_STEADY_LABEL`, `DEMO_BAIT_LABEL` | no | Demo hook labels; default `steady` and `bait`. |
+   | `DEMO_FILE` | no | Demo manifest path relative to `contracts/`; default `deployments/sepolia-demo.json`. |
 
    Every placeholder in the template is invalid on purpose, so a required value left unfilled stops the script before anything is signed. There is no Etherscan key: no script verifies contracts.
 
@@ -126,7 +131,7 @@ Connection settings and deployment parameters come from the environment; signing
    forge script script/Deploy.s.sol --tc Deploy --sig "preflight()" --rpc-url $SEPOLIA_RPC_URL
    ```
 
-   `config()` parses the environment only. `preflight()` also checks the chain, every pinned code hash, ENS routing, the label's availability and the duration, and prints the planned addresses and the registration price; it writes nothing. A missing, malformed or placeholder value fails with the variable's name.
+   `config()` parses the environment only, and prints `keccak256(PARENT_SECRET)` in place of the secret (DR-04). `preflight()` also checks the chain, every pinned code hash, ENS routing, the label's availability and the duration, and prints the planned addresses and the registration price; it writes nothing. A missing, malformed or placeholder value fails with the variable's name.
 
 5. The deployment phases follow; they are described in the next three sections. Broadcasting is the live deployment (M4.4) and needs the maintainer's approval.
 
@@ -175,11 +180,31 @@ Why `--slow` matters:
 
 Nonce discipline: do not use the deployer account for anything else (another wallet, another script, another app) from phase 1 until `check()` passes. Before phase 2, compare forge's "Estimated amount required" with the deployer's balance.
 
+Commitment window: phase 2 refuses to start once less than 1 hour is left before the commitment's 1-day maximum age (`COMMITMENT_MARGIN`, DR-07). Run it within minutes of the 60-second wait.
+
+### Gas and funding (measured; replaces the DR-11 estimate)
+
+The M4.1 review estimated phase 2 at about 9 to 10 M gas. That figure came from the test environment and is wrong for Sepolia today. Measured from receipts on an Anvil fork of Sepolia at block 12,279,441 (2026-12-06), with `sepolia-fork-rehearsal.sh`:
+
+| Step | Transactions | Gas used | Gas limits forge sets (its balance check) | Largest single limit |
+|---|---|---|---|---|
+| Phase 1, `commit()` | 1 | 127,458 | 186,407 | 186,407 |
+| Phase 2, `deployAndRegister()` | 11 | 58,804,747 | 76,661,548 | 26,638,508 (router creation) |
+| Demo stack, `SepoliaDemo.s.sol` | 25 | 30,086,189 | 42,156,010 | 9,891,115 |
+| `raiseBait()` (violation demonstration) | 1 | 126,614 (`cast estimate` on the fork) | | |
+
+Live Sepolia agrees: `cast estimate` against Sepolia gives 20,654,956 gas for the router creation and 14,418,284 for the registry, against 20,491,160 and 14,303,596 on the fork. Sepolia does not cap a transaction's gas limit at 2^24: 329 of the 19,792 transactions in blocks 12,279,318 to 12,279,467 had limits above 16,777,216, up to 100,000,000. The block gas limit is 200,000,000.
+
+Funding, at the base fee of about 0.001 gwei seen on 2026-12-06:
+- Deployment (phases 1 and 2): about 0.0001 ETH. Forge requires about 0.00012 ETH in the account for phase 2. The deployer's 0.09 ETH covers the deployment alone unless the max fee goes above about 1.17 gwei.
+- Demo stack: two bonds at the 0.05 ETH minimum, 0.1 ETH, plus about 0.00005 ETH of gas.
+- Together: about 0.1002 ETH, which the 0.09 ETH balance does not cover; the demo stack stops with `OutOfFunds` (seen in the rehearsal). Fund the operator with at least 0.11 ETH; 0.2 ETH is recommended. A violation burns 80% of the frozen bond and the suspended hook cannot be bonded again, so a second violation demonstration needs a new hook and another bond.
+
 ### After phase 2: `check()` and recovery (DR-02)
 
 The post-deployment checks inside `deployAndRegister()` run only in forge's local simulation, before anything is sent. Only `check()` verifies the chain. Run it after every phase-2 broadcast, even one that reports success. A clean deployment ends with `check()` passing.
 
-`check()` does not yet verify that the registry is the only holder of the parent name's routing roles (DR-05). Read `isOnlyAssignee` on the `.eth` registry by hand for the parent token id and the registry address.
+`check()` also verifies that the registry is the only holder of the parent name's routing roles (`isOnlyAssignee`, DR-05 (a)), the condition under which `AssayResolver` answers canonically.
 
 If phase 2 stops partway, do not run `deployAndRegister()` again: it refuses with `NonceMoved` because the deployer's nonce has moved. Use the transaction list in `contracts/broadcast/Deploy.s.sol/11155111/deployAndRegister-latest.json` and the explorer to see what landed, then act on the matching case:
 
@@ -191,4 +216,63 @@ If phase 2 stops partway, do not run `deployAndRegister()` again: it refuses wit
 | `register` landed, but `--slow` stopped before the review resolver role changes | Finish the hand-off from the deployer account on the review resolver proxy. Grant each reviewer, if any, as `ReviewResolverSetup.grantReviewers` does. Then, if `REVIEW_ADMIN` differs from the deployer, call `grantRootRoles(ROLE_SET_TEXT_ADMIN, REVIEW_ADMIN)` (skipped when renouncing) and `revokeRootRoles(ROLE_SET_TEXT_ADMIN, DEPLOYER)`. `ROLE_SET_TEXT_ADMIN` is `1 << 132`. Run `check()`. |
 | A third party registered the label after the creations | Stop. `AssayRegistry.initialize` is one-shot, so the deployed set stays bound to that label and cannot be moved. The only recovery is a full redeployment under a new label, which is a maintainer decision (Q-005). |
 
-`PARENT_SECRET` stays sensitive until `register` is mined. It appears in `config()` output, in `-vvvv` traces and in the phase-2 broadcast files (DR-04), so don't share those before then.
+`PARENT_SECRET` stays sensitive until `register` is mined. It appears in `-vvvv` traces and in the phase-2 broadcast files (DR-04), so don't share those before then. `config()` no longer prints it. Every `contracts/broadcast/*/11155111/` log is ignored by git, so a commit or an editor's automatic sync cannot publish it; record transaction hashes and blocks here instead. Keep `.env` and the broadcast logs out of anything shared.
+
+### Deployment block
+
+`deployAndRegister()` writes `deploymentBlock` into the manifest: the block its simulation ran against, so every phase-2 transaction lands after it. The SDK and the console read events from that block, and refuse a manifest without one. It is a lower bound, not the block of the first creation; after the live run, also record the first creation's block from the phase-2 broadcast log here. A phase-1 manifest has no `deploymentBlock`.
+
+### Demo stack: `SepoliaDemo.s.sol` (after `check()` passes)
+
+`contracts/script/SepoliaDemo.s.sol` gives the deployment something to guard. It reads `deployments/sepolia.json`, refuses one whose stage is not `registered`, and checks the chain, the pinned PoolManager and its code hash, the registry wiring and the labels before anything is signed. It then, from `DEMO_OPERATOR`:
+1. creates two test tokens, DEMA and DEMB (solmate `MockERC20`, 18 decimals, open `mint`: anyone can mint them), and a `PoolModifyLiquidityTest` router for liquidity;
+2. creates two `AssayDemoHook`s (`contracts/script/demo/AssayDemoHook.sol`) with permissions `afterSwap` and `afterSwapReturnDelta`: `steady` takes 10 bp, `bait` takes nothing until its owner raises it;
+3. initializes one pool per hook on the pinned PoolManager (fee 0.3%, tick spacing 60, price 1:1) and adds liquidity in two ranges;
+4. registers both hooks with the hallmark "LP fee at most 0.3%, extra cost at most 30 bp in both directions", bonds `DEMO_BOND` each and activates them;
+5. mints 10,000 of each token to every `DEMO_TRADERS` account, and writes `deployments/sepolia-demo.json`.
+
+`AssayDemoHook` is not the local `OwnedBaitHook` fixture, which lets anyone change its fee or make it call any contract. Only its immutable `owner` (the operator) can change the fee or withdraw what it collected; the fee is capped at 500 bp; `afterSwap` accepts only the PoolManager; it has no arbitrary call and holds no ETH. It is a demonstration hook and is not audited.
+
+Every contract is created through the deterministic CREATE2 deployer (`0x4e59b44847b379578588920cA78FbF26c0B4956C`, present on Sepolia), and every step reads the chain first and skips what is already done. Recovery after any partial run is to run the same command again: nothing is created twice and no hook is bonded twice. A suspended hook is left as it is.
+
+```
+# Read-only: the addresses a run would use
+forge script script/SepoliaDemo.s.sol --sig "preflight()" --rpc-url $SEPOLIA_RPC_URL
+# The stack (25 transactions on a fresh run)
+forge script script/SepoliaDemo.s.sol --rpc-url $SEPOLIA_RPC_URL \
+  --account assay-deployer --sender $DEMO_OPERATOR --broadcast --slow
+# Read-only: both hooks deployed, registered by the operator, with liquidity; returns status and fee
+forge script script/SepoliaDemo.s.sol --sig "check()" --rpc-url $SEPOLIA_RPC_URL
+# Violation demonstration, when ready to record it: bait to 75 bp, then a guarded swap through bait in the console
+forge script script/SepoliaDemo.s.sol --sig "raiseBait()" --rpc-url $SEPOLIA_RPC_URL \
+  --account assay-deployer --sender $DEMO_OPERATOR --broadcast --slow
+```
+
+If another hook already holds a label, the run stops with `LabelTaken` before signing; choose other labels with `DEMO_STEADY_LABEL` and `DEMO_BAIT_LABEL`.
+
+A suspended hook cannot be bonded again. For a second violation demonstration, create a new bait hook: set `DEMO_BAIT_LABEL` to a new label and `DEMO_BAIT_SALT_START` to one more than `hooks.bait.salt` in the demo manifest, and run the stack again. Only the new hook is created, registered and bonded.
+
+Tests: `forge test --match-path test/fork/SepoliaDemo.fork.t.sol` (needs `SEPOLIA_RPC_URL`) deploys the protocol with `Deploy`'s phases and the stack with this script inside a fork, then checks an executed swap, a recorded violation, a second run that changes nothing, a taken label, and the hook's owner and PoolManager restrictions.
+
+### Rehearsal on a Sepolia fork
+
+The whole sequence can be rehearsed without signing anything. `script/sepolia-fork-rehearsal.sh` refuses any RPC that is not a loopback Anvil fork of Sepolia, impersonates the deployer instead of using a key, replaces `PARENT_SECRET` with a throwaway value, writes manifests under `deployments/dry-run/` and broadcast logs under `cache/`. On the fork only, it gives the operator `FORK_OPERATOR_BALANCE` (default 0.2 ETH), the balance it should be funded with.
+
+```
+anvil --fork-url "$SEPOLIA_RPC_URL" --host 127.0.0.1 --port 8556 --silent     # terminal 1
+cd contracts; set -a; source ../.env; set +a; script/sepolia-fork-rehearsal.sh  # terminal 2
+```
+
+Do not run it between the two live phases: it reuses forge's cache entries for `Deploy.s.sol` on chain 11155111.
+
+### Console for Sepolia
+
+The console reads addresses only from the manifest, through the SDK. Previews use `eth_simulateV1`, which Infura does not support; the console's Sepolia endpoint is PublicNode (`https://ethereum-sepolia-rpc.publicnode.com`, checked on 2026-12-06: `eth_simulateV1`, browser CORS, 2,000-block log ranges), set in `console/src/config/networks.ts` and overridable at build time with `NEXT_PUBLIC_SEPOLIA_RPC_URL`. That value is inlined into the browser bundle: never put a key in it.
+
+```
+cd console
+pnpm build:sepolia && pnpm start:sepolia          # deployments/sepolia.json, PublicNode, port 3104
+pnpm build:sepolia-fork && pnpm e2e:sepolia-fork  # the rehearsal manifest and the fork on 127.0.0.1:8556
+```
+
+`e2e:sepolia-fork` runs the browser flow on the rehearsed fork: the deployment and hooks read from the manifest's deployment block, preview, exact approval, an executed guarded swap decoded from its receipt, a refused fee change by a non-owner, the owner's fee change, a predicted and recorded violation with the bond frozen, and the suspended pool refused.
