@@ -17,7 +17,7 @@ export default defineConfig({
   projects: [
     {
       name: "default-build",
-      testIgnore: /(app|swap|sdk)\.spec\.ts/,
+      testIgnore: /(app|swap|sdk|sepolia-fork)\.spec\.ts/,
       use: { baseURL: "http://127.0.0.1:3100", ...devices["Desktop Chrome"] },
     },
     {
