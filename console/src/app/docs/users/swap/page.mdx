@@ -6,9 +6,9 @@ export const metadata = { title: "Make a guarded swap" };
 
 Swap through a registered hook with Assay's guarantee, from the application's swap screen or directly with the contract.
 
-<Source kind="none" />
+<Source kind="sepolia" />
 
-The swap screen at [/app/swap](/app/swap) sends real guarded swaps through the SDK in a build configured with a deployment. No public deployment exists yet, so today that means a local DevStack chain: see [Run the console locally](/docs/developers/local#local-demo-with-the-real-sdk). Other builds:
+The swap screen at [/app/swap](/app/swap) sends real guarded swaps through the SDK in a build configured with a deployment. That means the Sepolia deployment (`pnpm build:sepolia`) or a local DevStack chain: see [Run the console locally](/docs/developers/local#local-demo-with-the-real-sdk). Other builds:
 - without protocol data, it says that no data is available and offers nothing to sign;
 - in fixture mode, for interface development, it runs the whole flow on local Anvil with prepared results, labeled as fixtures. See [Run the console locally](/docs/developers/local#swap-screen-in-fixture-mode).
 
