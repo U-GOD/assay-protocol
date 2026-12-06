@@ -24,7 +24,7 @@ export function Activity() {
   if (state.status === "none") {
     return (
       <>
-        <PageHead title="Activity">{intro}</PageHead>
+        <PageHead title="Activity" label="Protocol ledger">{intro}</PageHead>
         <Unavailable />
       </>
     );
@@ -33,7 +33,7 @@ export function Activity() {
   if (failed) {
     return (
       <>
-        <PageHead title="Activity">{intro}</PageHead>
+        <PageHead title="Activity" label="Protocol ledger">{intro}</PageHead>
         <ReadError error={failed.error} retry={() => void failed.refetch()} />
       </>
     );
@@ -41,7 +41,7 @@ export function Activity() {
   if (!events.data || !network.data) {
     return (
       <>
-        <PageHead title="Activity">{intro}</PageHead>
+        <PageHead title="Activity" label="Protocol ledger">{intro}</PageHead>
         <Loading label="Reading protocol events from the deployment block." rows={8} />
       </>
     );
@@ -52,7 +52,7 @@ export function Activity() {
   if (events.data.length === 0) {
     return (
       <>
-        <PageHead title="Activity" meta={<ReadAt data={n} />}>
+        <PageHead title="Activity" label="Protocol ledger" meta={<ReadAt data={n} />}>
           {intro}
         </PageHead>
         <Empty title="No protocol events yet">Nothing has happened on this deployment. {from}</Empty>
@@ -70,7 +70,7 @@ export function Activity() {
 
   return (
     <>
-      <PageHead title="Activity" meta={<ReadAt data={n} />}>
+      <PageHead title="Activity" label="Protocol ledger" meta={<ReadAt data={n} />}>
         {intro}
       </PageHead>
 
