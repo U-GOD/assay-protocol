@@ -5,7 +5,7 @@ import type { Address, Hash, TxRequest } from "@/protocol/boundary";
 export interface Receipt {
   status: "success" | "reverted";
   blockNumber: bigint;
-  logs: readonly { address: Address; topics: readonly Hash[]; data: Hash }[];
+  logs: readonly { address: Address; topics: readonly Hash[]; data: Hash; logIndex: number }[];
 }
 
 export interface Wallet {
