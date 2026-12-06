@@ -27,7 +27,7 @@ Status words: **COMPLETE** (done), **TESTED** (done and verified by an executed 
 | Control of `REVIEW_ADMIN` `0x2deC9a68C72F6157D367E84f9bA414F2ab80AF7D` | COMPLETE | Confirmed by the maintainer on 2026-12-06, who accepts that it cannot be changed after deployment |
 | `DEMO_OPERATOR`, `DEMO_TRADERS` in `.env` | COMPLETE | Validated read-only on 2026-12-06: `DEMO_OPERATOR` equals `DEPLOYER`; `DEMO_TRADERS` is one checksummed address, an externally owned account distinct from `DEPLOYER` and `REVIEW_ADMIN`. It holds 0 Sepolia ETH: the demo script mints it 10,000 of each demo token but sends no ETH, so it needs about 0.01 Sepolia ETH for gas before the demo |
 | Commits of the release work | COMPLETE | 2026-12-06, after the maintainer closed Cursor: one file per commit on local `main`, each checked for exactly one staged file and for `.env` secret values. Not pushed; `origin/main` still at `f4af200` |
-| Public Sepolia deployment (protocol, then demo stack) | REQUIRES USER APPROVAL | Section 2 |
+| Public Sepolia deployment (protocol, then demo stack) | COMPLETE | 2026-12-06, approved by the maintainer and signed by them: phase 1 at block 12,281,186; phase 2, 11 transactions, blocks 12,281,196 to 12,281,206; `check()` passed; demo stack, 23 transactions, blocks 12,281,227 to 12,281,250; demo `check()` both hooks active. Addresses and hashes: `docs/DEPLOYMENTS.md` |
 | Demo video | NOT STARTED | Needs the maintainer's voice; guide in `docs/DEMO.md` |
 
 ## 2. Sepolia command sheet
@@ -156,13 +156,39 @@ About 0.0002 ETH of gas at today's fees, plus two bonds of 0.05 ETH: about 0.100
 | Contracts, SDK, console, deployment and demo scripts | TESTED (section 1) |
 | Local Anvil demo (DevStack) | TESTED: browser suite, README screenshots |
 | Sepolia fork rehearsal | TESTED: twice, 37 of 37 transactions; console 4 of 4 against it |
-| Public Sepolia deployment | REQUIRES USER APPROVAL: nothing broadcast; deployer nonce 0 |
+| Public Sepolia deployment | COMPLETE: protocol and demo stack live and verified (section 6) |
 | Deployer funding | COMPLETE: 0.4049 ETH against about 0.1002 ETH needed |
-| Demo trader gas | REQUIRES USER ACTION: about 0.01 Sepolia ETH to the `DEMO_TRADERS` account |
+| Demo trader gas | COMPLETE: the trader holds 0.4175 Sepolia ETH, 10,000 DEMA and 10,000 DEMB |
 | Keystore, `REVIEW_ADMIN`, demo accounts | COMPLETE (confirmed by the maintainer; `.env` validated read-only) |
 | Commits | COMPLETE: one file per commit on local `main`; not pushed |
 | README and screenshots | COMPLETE: screenshots are the local Anvil demo, labelled as such |
 | Demo video | NOT STARTED: needs the maintainer's voice (`docs/DEMO.md`) |
 | Frontend visual redesign | Out of scope here: developed separately on `deepseek/frontend-redesign`, not merged |
 
-Next public step, only after explicit approval: section 2, step 2 (phase 1, the ENS commitment). Then steps 3 to 9 in order.
+Steps 1 to 6 and 8 of section 2 are done. Remaining public step: step 9 (`raiseBait()`), only while recording the violation.
+
+## 6. Live Sepolia state and recording (2026-12-06)
+
+Verified read-only after the deployment, through the SDK and PublicNode (`eth_simulateV1`):
+
+- `getNetwork`: chain 11155111, `ens: true`, parent `assay.eth`, deployment block 12,281,192.
+- `steady.assay.eth` and `bait.assay.eth`: active, bonded (0.05 ETH each), canonical check passed against the deployed `AssayResolver`.
+- `previewSwap`, 1 DEMA through `steady`: executed, baseline 0.996503, bound 0.993514, actual 0.995507 DEMB, 20 bp inside the bound.
+
+| Item | Value |
+|---|---|
+| AssayRouter | `0xe1E3e0db4A969a2695784c8b2E824c4b7386DC2C` |
+| AssayRegistry | `0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F` |
+| `steady.assay.eth` | `0xC81BBDac9Ca92be418fbEC4E0dE2EF382944c044` (10 bp, within its 30 bp hallmark) |
+| `bait.assay.eth` | `0xB7b9Ad5AbAAda7eE54DEBbd77951E2971ec78044` (0 bp until `raiseBait()`) |
+| DEMA, DEMB | `0xB44E2D11FEcAF05937F62f6ff9de51F732DeA94e`, `0xDA199B7e967761a3a1E134FB905E021e42bb6a01` |
+
+To record on Sepolia (details in `docs/DEMO.md`):
+
+1. `cd console && pnpm build:sepolia && pnpm start:sepolia` (http://127.0.0.1:3104). When the redesigned frontend is adopted, rebuild it the same way; addresses come only from `contracts/deployments/sepolia.json`.
+2. MetaMask on Sepolia with the `DEMO_TRADERS` account. Hooks lists `steady.assay.eth` and `bait.assay.eth`.
+3. Honest swap through `steady.assay.eth`: simulate, approve DEMA, execute.
+4. When ready to show the violation, from `contracts/`: `forge script script/SepoliaDemo.s.sol --sig "raiseBait()" --rpc-url $SEPOLIA_RPC_URL --account assay-sepolia-deployer --sender $DEMO_OPERATOR --broadcast --slow` (one public transaction, fee 0 to 75 bp).
+5. Swap through `bait.assay.eth`: the console predicts the violation; executing records it, suspends the hook and freezes its bond.
+
+A violation can be shown once per bait hook. Another take needs a new bait hook and another 0.05 ETH bond (`docs/DEMO.md`, recovery). Rehearse a take on local Anvil first (`pnpm build:sdk`).
