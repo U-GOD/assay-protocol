@@ -139,7 +139,7 @@ export default function SecurityPage() {
             <li>If the parent ENS name expired, hook names would stop resolving, and after the grace period another party could register the name and serve forged records that only canonical checks reject.</li>
             <li>CurveMeter is licensed BUSL-1.1 until 2027-06-15, which limits commercial reuse of that file.</li>
           </ul>
-          <p>There is no disclosure policy yet. Nothing is deployed on a public network.</p>
+          <p>There is no disclosure policy yet. Assay is deployed only on Sepolia, a test network; nothing is deployed on Ethereum mainnet.</p>
         </div>
       </section>
 
