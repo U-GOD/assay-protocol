@@ -2,14 +2,16 @@
 // says what the screen shows. Nothing here interprets protocol data beyond the outcome kinds the SDK returns.
 import type { ProtocolError, SwapOutcome, SwapPreview, SwapRequest } from "@/protocol/boundary";
 
-/** A simulation older than this must be repeated before signing (stale state). */
+/** A simulation older than this must be repeated before signing: a UX ceiling. Before signing, the SDK also checks
+ *  that the state the preview depends on is unchanged (`isPreviewCurrent`). */
 export const PREVIEW_MAX_AGE_MS = 60_000;
 
 export type Phase =
   | { name: "editing" }
-  | { name: "simulating"; request: SwapRequest }
+  // `changed`: simulating again because the state changed after the last simulation (checked before signing).
+  | { name: "simulating"; request: SwapRequest; changed?: boolean }
   | { name: "simulation-failed"; request: SwapRequest; error: ProtocolError }
-  | { name: "simulated"; request: SwapRequest; preview: SwapPreview; at: number }
+  | { name: "simulated"; request: SwapRequest; preview: SwapPreview; at: number; changed?: boolean }
   | { name: "approving"; request: SwapRequest; preview: SwapPreview; hash?: `0x${string}` }
   | { name: "signing"; request: SwapRequest; preview: SwapPreview }
   | { name: "pending"; request: SwapRequest; preview: SwapPreview; hash: `0x${string}` }
@@ -25,6 +27,7 @@ export type Event =
   | { type: "approval-sent"; hash: `0x${string}` }
   | { type: "approved" }
   | { type: "sign" }
+  | { type: "preview-stale" }
   | { type: "sent"; hash: `0x${string}` }
   | { type: "confirmed"; outcome: SwapOutcome; block: bigint }
   | { type: "tx-error"; error: ProtocolError };
@@ -37,7 +40,7 @@ export function reduce(p: Phase, e: Event): Phase {
     case "simulate":
       return p.name === "signing" || p.name === "pending" || p.name === "approving" ? p : { name: "simulating", request: e.request };
     case "simulated":
-      return p.name === "simulating" ? { name: "simulated", request: p.request, preview: e.preview, at: e.at } : p;
+      return p.name === "simulating" ? { name: "simulated", request: p.request, preview: e.preview, at: e.at, ...(p.changed ? { changed: true } : {}) } : p;
     case "simulation-failed":
       return p.name === "simulating" ? { name: "simulation-failed", request: p.request, error: e.error } : p;
     case "approve":
@@ -49,6 +52,9 @@ export function reduce(p: Phase, e: Event): Phase {
       return p.name === "approving" ? { name: "simulating", request: p.request } : p;
     case "sign":
       return p.name === "simulated" ? { name: "signing", request: p.request, preview: p.preview } : p;
+    case "preview-stale":
+      // The state changed since the simulation: nothing is sent; the swap is simulated again.
+      return p.name === "signing" ? { name: "simulating", request: p.request, changed: true } : p;
     case "sent":
       return p.name === "signing" ? { name: "pending", request: p.request, preview: p.preview, hash: e.hash } : p;
     case "confirmed":
