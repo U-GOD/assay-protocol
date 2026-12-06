@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { DocsSearch } from "./DocsSearch";
-import { ThemeToggle } from "./ThemeToggle";
 import { Wordmark } from "./Wordmark";
 import styles from "./DocsHeader.module.css";
 
@@ -18,7 +17,6 @@ export function DocsHeader() {
         <div className={styles.end}>
           <Link href="/" className={styles.app}>Site</Link>
           <Link href="/app" className={styles.app}>Application</Link>
-          <ThemeToggle />
         </div>
       </div>
     </header>
