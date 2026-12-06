@@ -14,10 +14,10 @@ import {
   type PublicClient,
   type Transport,
 } from "viem";
-import { erc20Abi, poolManagerAbi, registryAbi, routerAbi, vaultAbi } from "./abi.js";
+import { erc20Abi, poolManagerAbi, registryAbi, resolverAbi, routerAbi, vaultAbi } from "./abi.js";
 import { decodeError, decodeRevertData } from "./errors.js";
 import { decodeProtocolLog, LogScanner, toProtocolEvents } from "./events.js";
-import { effectiveHallmark, hallmarkOf, permissionsOf, replayHallmark, statusOf } from "./hooks.js";
+import { dnsEncode, effectiveHallmark, hallmarkOf, permissionsOf, replayHallmark, statusOf } from "./hooks.js";
 import { type Deployment, DeploymentError } from "./manifest.js";
 import { AssayError, checkAddress, checkRequest, encodeApproval, encodeSwap, inputNeeded, invalid, outcomeFromLogs, type PoolKey } from "./swap.js";
 import type {
@@ -151,6 +151,22 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
     return out;
   }
 
+  // ENS names (M4.4): on a public deployment whose manifest names its parent label (Deploy.s.sol), a hook's name is
+  // <label>.<parent>.eth. It is reported as canonical only if the deployed AssayResolver's own canonicalHook(name),
+  // which checks the live ENS routing and the registry's sole routing roles, returns the same hook. Local stacks stub
+  // ENS and report no names.
+  const parentName = d.kind === "public" && d.parentLabel ? `${d.parentLabel}.eth` : undefined;
+  async function ensName(hook: Address, label: string, block: bigint): Promise<{ name?: string; canonical?: { checked: boolean; ok: boolean } }> {
+    if (!parentName) return {};
+    const name = `${label}.${parentName}`;
+    try {
+      const [canonical] = await read<readonly [Address, number]>(c.resolver, resolverAbi, "canonicalHook", [dnsEncode(name)], block);
+      return { name, canonical: { checked: true, ok: getAddress(canonical) === hook } };
+    } catch {
+      return { name, canonical: { checked: false, ok: false } };
+    }
+  }
+
   type RawRecord = {
     label: string; operator: Address; codeHash: Hash; status: number; strikes: number; suspendedAt: bigint;
     recordsResolver: Address; active: Hallmark; pending: Hallmark; eta: bigint;
@@ -166,10 +182,12 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
     const status = statusOf(Number(rec.status));
     if (!status) return null;
     const [, effective, codeMatches, guardBonded] = guard;
+    const ens = await ensName(hook, rec.label, block);
     const summary: HookSummary = {
       ...prov(block),
       hook,
       label: rec.label,
+      ...(ens.name ? { name: ens.name } : {}),
       operator: getAddress(rec.operator),
       status,
       strikes: Number(rec.strikes),
@@ -178,7 +196,7 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
       ...(pending[1] !== 0n ? { pendingLoosening: { hallmark: hallmarkOf(pending[0]), eta: BigInt(pending[1]) } } : {}),
       bondWei: bonded ? BigInt(bond.amount) : 0n,
     };
-    return { summary, rec, codeMatches, bond };
+    return { summary, rec, codeMatches, bond, ens };
   }
 
   // ---------------------------------------------------------------- pools and tokens
@@ -281,7 +299,8 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
           ...prov(block),
           name: d.name,
           kind: d.kind,
-          ens: false, // ENSv2 resolution is not implemented in M4.2; local stacks stub ENS
+          ens: parentName !== undefined, // local stacks stub ENS; see ensName
+          ...(parentName ? { parentName } : {}),
           contracts: { router: c.router, registry: c.registry, vault: c.vault, resolver: c.resolver, ...(c.reviewResolver ? { reviewResolver: c.reviewResolver } : {}) },
           deploymentBlock: d.deploymentBlock,
         };
@@ -318,6 +337,7 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
           ...s.summary,
           codeHash: s.rec.codeHash,
           codeMatches: s.codeMatches,
+          ...(s.ens.canonical ? { canonical: s.ens.canonical } : {}),
           ...(s.rec.recordsResolver !== zero ? { recordsResolver: getAddress(s.rec.recordsResolver) } : {}),
           permissions: permissionsOf(h),
           bond: {
