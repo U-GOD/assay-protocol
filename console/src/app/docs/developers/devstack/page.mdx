@@ -94,6 +94,6 @@ Stop Anvil, start it again, and rerun step 2. The manifest is rewritten with the
 
 ## Limitations
 
-- ENS names, records and reviews come from local stand-ins, not ENSv2. A Sepolia-fork mode is planned.
+- ENS names, records and reviews come from local stand-ins, not ENSv2. The real ENSv2 contracts are exercised by the Sepolia fork rehearsal instead (`contracts/script/sepolia-fork-rehearsal.sh`).
 - The hooks are test fixtures; `OwnedBaitHook` lets anyone change its fee.
 - No Multicall3 on this chain.
