@@ -1,0 +1,29 @@
+{
+  "bondPerHook": 50000000000000000,
+  "chainId": 11155111,
+  "hooks": {
+    "bait": {
+      "address": "0xB7b9Ad5AbAAda7eE54DEBbd77951E2971ec78044",
+      "feeBps": 0,
+      "label": "bait",
+      "poolId": "0xa359a553a2c289aa11a43e93e066deb58366f3691bc4834b62d191e652d6fb17",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000008782"
+    },
+    "steady": {
+      "address": "0xC81BBDac9Ca92be418fbEC4E0dE2EF382944c044",
+      "feeBps": 10,
+      "label": "steady",
+      "poolId": "0x0333d16a3f2eef7faf5ac89d06a699586c86238d405577b56433ab217ca2423d",
+      "salt": "0x0000000000000000000000000000000000000000000000000000000000002db7"
+    }
+  },
+  "liquidityRouter": "0xC1798F232b74aa9682210c202C4eeca7793586Ea",
+  "operator": "0x277DcB2e1130711029ba35d7bdf414328d5105EC",
+  "protocolDeploymentBlock": 12281192,
+  "registry": "0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F",
+  "startBlock": 12281219,
+  "tokens": {
+    "token0": "0xB44E2D11FEcAF05937F62f6ff9de51F732DeA94e",
+    "token1": "0xDA199B7e967761a3a1E134FB905E021e42bb6a01"
+  }
+}
