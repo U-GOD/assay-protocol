@@ -1,0 +1,27 @@
+{
+  "chainId": 11155111,
+  "commitment": "0x05f34ca68526ce2c1139f9270ccd0f956c8fa5e98b608e2b63f2ec33e8637ec5",
+  "contracts": {
+    "registry": "0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F",
+    "resolver": "0x36F4E39AaB1Af3111D1A79aB8f153e8A34B9d966",
+    "reviewResolver": "0x16caA404d96D2388A33E062b31f85cd5EAE32CDb",
+    "router": "0xe1E3e0db4A969a2695784c8b2E824c4b7386DC2C",
+    "vault": "0x7710509f33D310C132bAC4bD5A666dB27AFfD9B0"
+  },
+  "deployer": "0x277DcB2e1130711029ba35d7bdf414328d5105EC",
+  "deploymentBlock": 12281192,
+  "ethRegistry": "0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4",
+  "firstNonce": 1,
+  "maxCrossings": 64,
+  "maxSteps": 256,
+  "minBond": 50000000000000000,
+  "parentDuration": 315360000,
+  "parentExpiry": 2111905572,
+  "parentLabel": "assay",
+  "parentTokenId": "43378946746703824798663506605516892964776486874072218536218210749752325177344",
+  "poolManager": "0xE03A1074c86CFeDd5C142C4F04F1a1536e203543",
+  "reviewAdmin": "0x2deC9a68C72F6157D367E84f9bA414F2ab80AF7D",
+  "reviewResolverImplementation": "0x115eb53F0c60696633855F90b138178Fb40b2b2C",
+  "rootRegistry": "0xB458D6a3a77919449d03e7A6903C26827c1eC43f",
+  "stage": "registered"
+}
