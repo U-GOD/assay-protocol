@@ -8,8 +8,8 @@ Swap through a registered hook with Assay's guarantee, from the application's sw
 
 <Source kind="none" />
 
-The swap screen exists at [/app/swap](/app/swap), but it sends real guarded swaps only once the SDK is released and a network is configured. Until then it works in two ways:
-- in a build without protocol data, it says that no data is available and offers nothing to sign;
+The swap screen at [/app/swap](/app/swap) sends real guarded swaps through the SDK in a build configured with a deployment. No public deployment exists yet, so today that means a local DevStack chain: see [Run the console locally](/docs/developers/local#local-demo-with-the-real-sdk). Other builds:
+- without protocol data, it says that no data is available and offers nothing to sign;
 - in fixture mode, for interface development, it runs the whole flow on local Anvil with prepared results, labeled as fixtures. See [Run the console locally](/docs/developers/local#swap-screen-in-fixture-mode).
 
 ## What is supported
@@ -25,7 +25,7 @@ Single-hop swaps through `AssayRouter`, between two ERC-20 tokens, in a pool who
 5. **Confirm and send.** If the router needs an allowance, approve exactly the amount needed. Then confirm that you have reviewed the prediction, and send. Your wallet asks you to sign.
 6. **Status and outcome.** The screen waits for the transaction to be included, then shows the outcome decoded from the receipt, with the transaction hash and block.
 
-A simulation more than a minute old must be repeated before sending. Changing any field discards the simulation.
+A simulation more than a minute old must be repeated before sending. Changing any field discards the simulation. When you send, the application first checks that the state the simulation used is unchanged: the hook's status, the pool's price and liquidity, and your balance and allowance. If any of them changed, for example because someone else swapped in the pool, nothing is sent; the swap is simulated again and you review the new prediction.
 
 ## A simulation is not a result
 
