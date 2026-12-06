@@ -1,6 +1,36 @@
-.source { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); margin: var(--s-4) 0 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--rule-strong); border-radius: var(--radius); font-size: var(--text-small); color: var(--ink-2); max-width: 68ch; }
-.label { font-weight: 600; font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
-.local .label { color: var(--accent); }
-.example .label, .sepolia .label { color: var(--slate); }
-.planned .label { color: var(--warn); }
-.planned { border-style: dashed; }
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  margin: var(--s-4) 0 0;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+.label {
+  font: 500 10.5px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.local .label {
+  color: var(--accent);
+}
+
+.example .label,
+.sepolia .label {
+  color: var(--slate);
+}
+
+.planned .label {
+  color: var(--warn);
+}
+
+.planned {
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--rule));
+}
