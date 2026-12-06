@@ -5,20 +5,22 @@
 A Uniswap v4 hook can advertise one cost and impose another. Assay makes the advertised cost enforceable. A hook operator declares a **hallmark**, the most the hook may cost a trader, under an ENSv2 name, and backs it with an ETH bond. Every swap sent through `AssayRouter` is measured, in the same transaction, against an exact hook-free baseline computed from the pool's own state. Within the bound, the swap settles. Past it, the swap is undone, nothing moves, and the violation is recorded on-chain: the hook is suspended and its bond frozen. No oracle, committee or off-chain monitor is involved.
 
 <p align="center">
-  <img src="docs/assets/screenshots/06-violation-recorded.png" alt="The console after a guarded swap through the bait hook: Violation recorded, the swap was undone and no tokens moved, measured 45 bp past the bound" width="880">
-  <br><sub>A recorded violation in the console. Local Anvil demo (DevStack), real contracts and SDK, not a public network.</sub>
+  <img src="docs/assets/screenshots/sepolia/6-swap-result.png" alt="A guarded swap through steady.assay.eth on Sepolia: delivered amount 20 bp inside the bound, with the transaction and block" width="880">
+  <br><sub>A guarded swap on Sepolia, measured 20 bp inside the hook's declared bound.</sub>
 </p>
 
 **Status (2026-12-06).** The contracts, the TypeScript SDK and the console are implemented and tested. The full user journey (honest swap, predicted and recorded violation, suspension, frozen bond) runs in a real browser against the repository's contracts on local Anvil, and against a local fork of Sepolia. **Assay is deployed on Sepolia** (2026-12-06): `AssayRouter` `0xe1E3e0db4A969a2695784c8b2E824c4b7386DC2C`, `AssayRegistry` `0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F`, under the ENS name `assay.eth`, with a demo stack whose hooks `steady.assay.eth` and `bait.assay.eth` are registered, bonded and active. All addresses and transactions: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). Nothing is deployed on Ethereum mainnet. No external audit has been performed.
 
 | | |
 |---|---|
-| ![Landing page](docs/assets/screenshots/01-landing.png) | ![An honest hook's guarded swap: executed within the hallmark, measurement decoded from the receipt](docs/assets/screenshots/04-honest-swap-executed.png) |
-| The public site | An honest hook: executed within the hallmark |
-| ![The bait hook's page: suspended, bond frozen](docs/assets/screenshots/07-hook-suspended-bond-frozen.png) | ![Activity read from chain events](docs/assets/screenshots/08-activity.png) |
-| After the violation: suspended, bond frozen | Activity, read from chain events |
+| ![Landing page](docs/assets/screenshots/sepolia/1-landing.png) | ![Overview on Sepolia: two hooks registered, both guardable, 0.1 ETH in bonds](docs/assets/screenshots/sepolia/2-overview-sepolia.png) |
+| The public site | Overview on Sepolia |
+| ![Hook registry: bait.assay.eth and steady.assay.eth, both active and bonded](docs/assets/screenshots/sepolia/3-hooks.png) | ![The steady.assay.eth hook page: guardable now, declared hallmark and bond](docs/assets/screenshots/sepolia/4-hook-steady.png) |
+| Hooks registered under ENS names | A hook's page: status, hallmark and bond |
+| ![Swap simulation before signing: baseline, bound, predicted output, 20 bp inside](docs/assets/screenshots/sepolia/5-swap-simulation.png) | ![Swap result after the Sepolia transaction: delivered amount inside the bound](docs/assets/screenshots/sepolia/6-swap-result.png) |
+| Simulation before signing | Result after the transaction |
 
-All screenshots are captured from the running console against local Anvil (`pnpm screenshots` in `console/`); every value comes from the chain.
+These screenshots are from the live Sepolia deployment, taken from the demo recording. Screenshots of the full local flow, including a recorded violation, are in [`docs/assets/screenshots/`](docs/assets/screenshots/) (`pnpm screenshots` in `console/`).
 
 ## Quick demo (local, about 5 minutes)
 
