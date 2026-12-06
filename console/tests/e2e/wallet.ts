@@ -1,14 +1,17 @@
 // A keyless test wallet for end-to-end tests: an EIP-1193 provider announced through EIP-6963. It holds no key; it
 // forwards requests to a local Anvil, whose default accounts are unlocked. It refuses to send on any chain other
-// than 31337, so nothing here can reach a public network.
+// than 31337, unless `forkChainId` names the chain of a local fork; even then it only ever talks to a loopback
+// address, so nothing here can reach a public network.
 import type { Page } from "@playwright/test";
 
 export const ANVIL = "http://127.0.0.1:8545";
 export const ACCOUNT = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"; // Anvil default account 1
 
 export interface WalletOptions {
-  /** The Anvil endpoint the wallet forwards to (default ANVIL). */
+  /** The Anvil endpoint the wallet forwards to (default ANVIL). Must be a loopback address. */
   anvil?: string;
+  /** The chain id of a local fork the wallet may also use, for example 11155111 for an Anvil fork of Sepolia. */
+  forkChainId?: number;
   chainId?: number;
   rejectConnect?: boolean;
   rejectSend?: boolean;
@@ -16,9 +19,12 @@ export interface WalletOptions {
 }
 
 export async function installWallet(page: Page, options: WalletOptions = {}) {
+  const endpoint = new URL(options.anvil ?? ANVIL);
+  if (endpoint.hostname !== "127.0.0.1" && endpoint.hostname !== "localhost") throw new Error("The test wallet forwards only to a loopback address.");
   await page.addInitScript(
     ({ anvil, account, o }) => {
       let chainId = o.chainId ?? 31337;
+      const local = (id: number) => id === 31337 || (o.forkChainId !== undefined && id === o.forkChainId);
       let connected = false;
       const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
       const emit = (event: string, value: unknown) => (listeners[event] ?? []).forEach((f) => f(value));
@@ -54,10 +60,10 @@ export async function installWallet(page: Page, options: WalletOptions = {}) {
             case "eth_sendTransaction":
               if (o.rejectSend) throw reject();
               if (o.failSend) throw Object.assign(new Error("insufficient funds for gas"), { code: -32000 });
-              if (chainId !== 31337) throw new Error("The test wallet sends only on local Anvil.");
+              if (!local(chainId)) throw new Error("The test wallet sends only on local Anvil.");
               return rpc(method, params);
             default:
-              if (chainId !== 31337) throw new Error("The test wallet reads only from local Anvil.");
+              if (!local(chainId)) throw new Error("The test wallet reads only from local Anvil.");
               return rpc(method, params ?? []);
           }
         },
