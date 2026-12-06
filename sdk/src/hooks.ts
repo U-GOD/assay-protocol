@@ -63,3 +63,17 @@ export function replayHallmark(
   }
   return s;
 }
+
+/**
+ * DNS wire format of an ENS name (ENSIP-10): each label prefixed by its length, then a zero byte. Assay labels and the
+ * parent label are 1 to 63 bytes of [a-z0-9-], so no normalization is needed; anything else is refused.
+ */
+export function dnsEncode(name: string): `0x${string}` {
+  let hex = "";
+  for (const label of name.split(".")) {
+    if (!/^[a-z0-9-]{1,63}$/.test(label)) throw new RangeError(`Not an Assay name label: ${JSON.stringify(label)}`);
+    hex += label.length.toString(16).padStart(2, "0");
+    for (const ch of label) hex += ch.charCodeAt(0).toString(16).padStart(2, "0");
+  }
+  return `0x${hex}00`;
+}
