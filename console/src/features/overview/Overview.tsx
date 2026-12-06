@@ -26,7 +26,7 @@ export function Overview() {
   if (state.status === "none") {
     return (
       <>
-        <PageHead title="Overview" />
+        <PageHead title="Overview" label="Network overview" />
         <Unavailable />
       </>
     );
@@ -34,7 +34,7 @@ export function Overview() {
   if (network.isError) {
     return (
       <>
-        <PageHead title="Overview" />
+        <PageHead title="Overview" label="Network overview" />
         <ReadError error={network.error} retry={() => void network.refetch()} />
       </>
     );
@@ -42,7 +42,7 @@ export function Overview() {
   if (!network.data) {
     return (
       <>
-        <PageHead title="Overview" />
+        <PageHead title="Overview" label="Network overview" />
         <Loading label="Reading the network and its deployment." />
       </>
     );
@@ -53,9 +53,32 @@ export function Overview() {
 
   return (
     <>
-      <PageHead title="Overview">
+      <PageHead title="Overview" label="Network overview">
         Hooks, bonds and recent protocol events on {n.name}.
       </PageHead>
+
+      <div className={styles.metrics} role="group" aria-label="Protocol state at a glance">
+        <div className={styles.metric}>
+          <span className={styles.metricLabel}>Hooks registered</span>
+          <span className={styles.metricValue}>{hooks.data ? hooks.data.length : "—"}</span>
+          <span className={styles.metricNote}>{hooks.data ? `${hooks.data.filter((h) => h.status === "active").length} active` : "Reading the registry"}</span>
+        </div>
+        <div className={styles.metric}>
+          <span className={styles.metricLabel}>Guardable now</span>
+          <span className={styles.metricValue}>{hooks.data ? hooks.data.filter((h) => h.guardable).length : "—"}</span>
+          <span className={styles.metricNote}>Active, bonded, code matches</span>
+        </div>
+        <div className={styles.metric}>
+          <span className={styles.metricLabel}>Bonds held</span>
+          <span className={styles.metricValue}>{totals.data ? formatEth(totals.data.totalBondedWei) : "—"}</span>
+          <span className={styles.metricNote}>Including frozen and unbonding</span>
+        </div>
+        <div className={styles.metric}>
+          <span className={styles.metricLabel}>Bounties unclaimed</span>
+          <span className={styles.metricValue}>{totals.data ? formatEth(totals.data.totalClaimableWei) : "—"}</span>
+          <span className={styles.metricNote}>Credited to reporters after settlement</span>
+        </div>
+      </div>
 
       <div className={styles.grid}>
         <Panel id="hooks" title="Hooks" meta={hooks.data ? <ReadAt data={n} /> : null}>
@@ -121,9 +144,6 @@ export function Overview() {
               </p>
             </>
           )}
-          <p className={styles.note}>
-            Your claimable bounty appears here once a wallet can be connected, with guarded swaps (planned).
-          </p>
         </Panel>
       </div>
 
@@ -150,7 +170,7 @@ export function Overview() {
         <dl className={styles.facts}>
           <dt>Network</dt>
           <dd>
-            {n.source === "fixture" ? `${n.name}, not a chain` : `${n.name}, ${kindWord[n.kind].toLowerCase()}`}
+            {n.source === "fixture" ? `${n.name}, not a chain` : `${n.name}${n.kind === "public" ? `, ${kindWord[n.kind].toLowerCase()}` : ""}`}
           </dd>
           <dt>ENS names</dt>
           <dd>{n.ens ? `Available under ${n.parentName ?? "the Assay parent name"}` : "Not available on this network"}</dd>
