@@ -1,0 +1,423 @@
+.panel {
+  color: var(--hero-ink);
+  margin: 0;
+  padding: 20px;
+  background: var(--hero-surface);
+  border: 1px solid var(--hero-rule);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lift);
+}
+
+.topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--hero-rule);
+}
+
+.recordLabel {
+  font: 500 9.5px/1.2 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hero-slate);
+}
+
+.measured {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 9.5px/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hero-accent);
+}
+
+.measuredDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--hero-accent);
+}
+
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-5) 0 var(--s-4);
+}
+
+.title {
+  color: var(--hero-ink);
+  font-size: 30px;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+
+.trade {
+  margin-top: 9px;
+  color: var(--hero-slate);
+  font: 400 10.5px/1.4 var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.declaration {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: flex-start;
+}
+
+.declarationLabel {
+  font: 500 9.5px/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--hero-slate);
+}
+
+.plot {
+  background: var(--bg);
+  border: 1px solid var(--hero-rule);
+  border-radius: var(--radius);
+  padding: 8px 8px 0;
+  overflow: hidden;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+
+.svg text {
+  font-family: var(--font-body);
+}
+
+.envelopeArea {
+  fill: var(--envelope);
+  stroke: var(--hero-accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.axis {
+  stroke: var(--hero-slate);
+  stroke-width: 1.1;
+}
+
+.tick {
+  stroke: var(--hero-rule-strong);
+}
+
+.tickLabel {
+  fill: var(--hero-slate);
+  font-family: var(--font-mono) !important;
+  font-size: 14px;
+}
+
+.envelopeLabel {
+  fill: var(--hero-accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.baseline {
+  stroke: var(--hero-ink);
+  stroke-width: 2;
+}
+
+.bound {
+  stroke: var(--hero-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.baselineLabel,
+.boundLabel {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.baselineLabel {
+  fill: var(--hero-ink);
+}
+
+.boundLabel {
+  fill: var(--hero-accent);
+}
+
+.stemOk {
+  stroke: var(--hero-slate);
+  stroke-width: 1.2;
+}
+
+.stemBad {
+  stroke: var(--pink);
+  stroke-width: 1.2;
+}
+
+.okDot {
+  fill: var(--hero-accent);
+  stroke: var(--hero-surface);
+  stroke-width: 3;
+}
+
+.badDot {
+  fill: var(--pink);
+  stroke: var(--hero-surface);
+  stroke-width: 3;
+}
+
+.markerTextOk,
+.markerTextBad {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.markerTextOk {
+  fill: var(--hero-accent);
+}
+
+.markerTextBad {
+  fill: var(--pink);
+}
+
+.undoneBox {
+  fill: var(--pink-weak);
+  stroke: var(--pink);
+  stroke-width: 1;
+}
+
+.undoneText {
+  fill: var(--pink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sweep {
+  fill: var(--hero-accent);
+  opacity: 0.5;
+  animation: sweep 9s cubic-bezier(0.2, 0, 0, 1) infinite;
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+@keyframes sweep {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  5% {
+    opacity: 0.9;
+  }
+  45% {
+    transform: translateX(592px);
+    opacity: 0.8;
+  }
+  52%,
+  100% {
+    transform: translateX(592px);
+    opacity: 0;
+  }
+}
+
+.axisLabel {
+  fill: var(--hero-slate);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.chartKey {
+  display: none;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  margin-top: 4px;
+  border-top: 1px solid var(--hero-rule);
+}
+
+.resultRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 12px 0;
+  min-width: 0;
+}
+
+.resultRow + .resultRow {
+  padding-left: var(--s-4);
+  border-left: 1px solid var(--hero-rule);
+}
+
+.resultName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 10px/1.2 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--hero-ink-2);
+}
+
+.okSquare,
+.badSquare {
+  width: 6px;
+  height: 6px;
+  flex: none;
+}
+
+.okSquare {
+  background: var(--hero-accent);
+}
+
+.badSquare {
+  background: var(--pink);
+  border-radius: 1px;
+}
+
+.resultValue {
+  justify-self: end;
+  font: 500 12px/1.2 var(--font-mono);
+  color: var(--hero-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resultStateOk,
+.resultStateBad {
+  grid-column: 1 / -1;
+  font: 500 9px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.resultStateOk {
+  color: var(--hero-accent);
+}
+
+.resultStateBad {
+  color: var(--pink);
+}
+
+.caption {
+  padding-top: 11px;
+  border-top: 1px solid var(--hero-rule);
+  color: var(--hero-slate);
+  font: 400 10px/1.45 var(--font-mono);
+}
+
+@media (max-width: 959px) {
+  .panel {
+    padding: 16px;
+  }
+
+  .title {
+    font-size: 27px;
+  }
+}
+
+@media (max-width: 639px) {
+  .heading {
+    padding-top: var(--s-4);
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .declaration {
+    width: 100%;
+  }
+
+  .rows {
+    grid-template-columns: 1fr;
+  }
+
+  .resultRow + .resultRow {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--hero-rule);
+  }
+
+  .tickLabel {
+    font-size: 24px;
+  }
+
+  .envelopeLabel,
+  .axisLabel,
+  .baselineLabel,
+  .boundLabel,
+  .markerTextOk,
+  .markerTextBad,
+  .undone {
+    display: none;
+  }
+
+  .chartKey {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 10px 4px 2px;
+    border-top: 1px solid var(--hero-rule);
+    color: var(--hero-slate);
+    font: 500 10px/1.2 var(--font-mono);
+  }
+
+  .chartKey span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chartKey i {
+    display: inline-block;
+    width: 12px;
+    height: 2px;
+    background: var(--hero-ink);
+  }
+
+  .chartKey .keyBound {
+    height: 0;
+    border-top: 1px dashed var(--hero-accent);
+    background: none;
+  }
+
+  .chartKey .keySteady {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--hero-accent);
+  }
+
+  .chartKey .keyBait {
+    width: 7px;
+    height: 7px;
+    background: var(--pink);
+  }
+
+  .recordLabel,
+  .measured {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweep {
+    animation: none;
+    opacity: 0;
+  }
+}
