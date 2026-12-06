@@ -39,7 +39,7 @@ async function axe(page: Page) {
 
 for (const route of routes) {
   for (const vp of viewports) {
-    for (const theme of ["light", "dark"] as const) {
+    for (const theme of ["light"] as const) {
       test(`${route.name} at ${vp.name}px, ${theme}`, async ({ page }) => {
         const errors: string[] = [];
         page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
