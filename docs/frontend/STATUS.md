@@ -13,8 +13,8 @@ Single source of truth for frontend progress. Protocol status stays in `docs/STA
 | F3 Public site | DONE (Claude Code, 2026-12-05) | Budget criterion replaced by maintainer decision; see F3 evidence |
 | F4 Documentation | DONE (Claude Code, 2026-12-05) | 64 pages, search, previous and next links, link check; see F4 evidence |
 | F5 Application read paths | DONE (Claude Code, 2026-12-05) | Against the fixture adapter; SDK integration is F7. See F5 evidence |
-| F6 Guarded swap | DONE against fixtures (Claude Code, 2026-12-05); production path needs F7 | The screen, wallet layer and state machine are complete against the boundary. Not production-ready until F7 connects it to the SDK (M4.2 TESTED since 2026-12-05). See F6 evidence and "SDK capabilities F6 needs" |
-| F7 SDK integration | READY TO START for the swap and read paths (M4.2 TESTED, Claude Code, 2026-12-05) | First step: move `console/src/protocol/boundary.ts` to boundary version 2 (`SDK_BOUNDARY.md` section 5) and write `sdk-adapter.ts`. Reviews, ENS names and operator actions are still unavailable from the SDK |
+| F6 Guarded swap | DONE (Claude Code, 2026-12-05); connected to the SDK in F7 | The screen, wallet layer and state machine. Runs against the real SDK and contracts since F7 (local DevStack only; no public deployment). See F6 and F7 evidence |
+| F7 SDK integration | DONE for the swap and read paths (Claude Code, 2026-12-06) | Both acceptance items met, verified in the browser against local Anvil with DevStack and the repository contracts; see F7 evidence. Not covered (SDK does not provide them): ENS names, reviews, operator actions |
 | F8 Validation | NOT STARTED | |
 | F9 Operator screens | NOT STARTED | |
 
@@ -106,6 +106,28 @@ Deviations from the F2 plan, recorded in `DEVSTACK.md` section 7:
 | JavaScript | `report:js` (both builds): shared 170.8 KB; application pages 17.4 to 19.7 KB page-specific; site 3.9 to 4.4 KB; docs 6.9 KB; all within 30 KB. Two on-demand chunks (10.4 KB, including the fixture adapter) are listed separately; the hook detail route is dynamic and not prerendered |
 | Visual inspection | Overview and hooks at 1440 and 390 px before the other screens, then all screens. Fixed: the application bar overflowed at 390 px (sections now take their own row on phones); hashes and labels wrapped mid-value; "1.0 ETH" style amounts; the fixture network was called a local chain; select labels included the selected option in their accessible name; at 320 px the focused skip link covered the wordmark (now in flow when focused), and the wordmark target is at least 24 px |
 
+## F7 evidence (2026-12-06)
+
+| Check | Result |
+|---|---|
+| Boundary | `console/src/protocol/boundary.ts` is version 2, identical to `sdk/src/types.ts` below its header (`tests/unit/boundary.test.ts`). The fixture adapter implements version 2: `stateHash` (the fixture allowance), `isPreviewCurrent`, asynchronous `decodeSwapReceipt` |
+| Adapter | `src/protocol/sdk-adapter.ts`: `parseManifest` and `createAssayProtocol` from `@assay/sdk` (workspace dependency, no new external package), RPC endpoint from `src/config/networks.ts`. The manifest is inlined at build time by `next.config.ts` from `ASSAY_MANIFEST` (default `contracts/deployments/local.json`); a missing manifest fails `build:sdk`. No address is in the console source |
+| Builds | `build`, `build:fixture` and `build:sdk` (new, `.next-sdk`, served by `start:sdk` on port 3102) each build the SDK first. Checked in the emitted client code: the SDK is only in the SDK build, the fixture adapter only in the fixture build. `report:js`: `/app/swap` 28.9 KB (default), 29.0 KB (fixture), 29.1 KB (SDK) page-specific, under the 30 KB budget; the SDK and wallet libraries load on demand |
+| Swap path | Preview, approval, swap and receipt decoding are SDK calls. Before signing, `isPreviewCurrent` is checked; if the state changed, nothing is sent, the swap is simulated again and a notice says so (new machine event `preview-stale`). Receipts keep `logIndex` for the SDK's hallmark-in-force replay. After a decoded outcome every read is invalidated, so hooks, pools and activity show the new state |
+| Errors | Wording for the version 2 kinds: `deployment` (read errors name the reason: wrong chain, no code, wiring, not configured, unsupported RPC), `token` (balance too low, transfer refused) and `invalid-request`. None is worded as a violation |
+| Header | The application bar shows the configured deployment ("Anvil (isolated), chain 31337") in SDK builds; it said "No protocol data" before |
+| Browser journey | `tests/e2e/sdk.spec.ts`, 6 of 6, Chromium, keyless test wallet (`tests/e2e/wallet.ts`, moved out of `swap.spec.ts`) forwarding to Anvil account 1. DevStack deployed on the Anvil at 8545 by the spec if absent, chain restored to its snapshot afterwards. See the journey below |
+| Full suite | `pnpm e2e`: 163 of 163 (default, fixture and SDK builds; the SDK project runs after the fixture project because both use the Anvil at 8545). Then the SDK project alone again after adding the activity checks: 6 of 6 |
+| Unit | `pnpm test`: 81 of 81 (boundary equality, `preview-stale` transitions, version 2 error wording, deployment read errors, fixture `isPreviewCurrent`) |
+
+Browser journey verified against local Anvil with DevStack (`sdk.spec.ts`, screenshots in `console/test-results/sdk-*.png`):
+1. `/app` and `/app/hooks` read the deployment from the chain: no fixture banner, "Anvil (isolated)", both hooks listed, "Read at block N".
+2. Honest hook: `/app/swap`, connect the test wallet, pool "steady: DEMA / DEMB, 0.3%", pay 1 DEMA. Simulate: "would execute within the hallmark", baseline 0.996503 DEMB. Approve DEMA (exactly 1). Confirm, execute: "Executed within the hallmark", measurement from the receipt. On chain: 1 DEMA left the trader, 995506739890164752 DEMB arrived (the DEVSTACK.md figure); `steady` still active.
+3. Violating hook: `bait`'s fee raised to 75 bp from another Anvil account (the fixture allows anyone). Pool "bait", pay 1 DEMA. Simulate: "would record a violation", 45 bp past the bound. Approve, confirm, execute: "Violation recorded", 1 of 3 strikes, 45 bp past the bound. On chain: the trader's DEMA and DEMB unchanged (the inner swap was undone), one `ViolationRecorded` with the trader as reporter and 1 strike, `statusOf(bait)` 3 (Suspended), `isBonded` false, bond frozen with the trader as reporter. The `bait` hook page shows Suspended, bond frozen, and the violation; the `steady` hook page shows its guarded swap; `/app/activity` shows both swaps (989029468809798315 measured against 993513733403898155, 45 bp past).
+4. Refusal: the `bait` pool is listed "(cannot be guarded)", the reason is shown, Simulate is disabled and nothing can be sent; no violation is shown.
+5. Stale preview: `steady`, 1 DEMA, simulated (no approval asked: the undone violating swap left its 1 DEMA allowance). Another trader swaps the same pool through the SDK outside the browser. Execute: nothing is sent (block number unchanged), the notice "The chain changed after the last simulation" appears with a new prediction (0.993525 DEMB); confirming again executes.
+6. Transaction failure: a wallet that fails to send reports "The approval transaction failed", without protocol meaning.
+
 ## F6 evidence (2026-12-05)
 
 | Check | Result |
@@ -175,6 +197,13 @@ Answered in `SDK_BOUNDARY.md` section 6: no deployment is a `deployment` error f
 - The hero numbers are measured DevStack values, labeled as a local Anvil run. No invented example values remain on the site.
 
 ## Handoff
+
+### 2026-12-06, Claude Code (F7 done for the swap and read paths)
+
+- **Completed**: boundary version 2 in the console, the SDK adapter and `build:sdk`, the stale-preview check before signing, version 2 error wording, read invalidation after a swap, the deployment label in the application bar, `sdk.spec.ts` and the shared test wallet, docs (`developers/local`, `developers/sdk`, `reference/sdk`, `users/swap`, `users/discover`).
+- **Demo**: the real end-to-end demonstration can be recorded on local Anvil: `anvil`, DevStack (DEVSTACK.md section 2), `pnpm --filter console build:sdk`, `pnpm --filter console start:sdk`, then `http://localhost:3102/app/swap` with a browser wallet on chain 31337 using Anvil account 1, 2 or 3. Steps in docs `developers/local`. Only on a local chain; nothing is deployed publicly.
+- **Not done**: ENS names and canonical checks, reviews, settling a frozen bond from the hook page, operator screens (F9); a real browser wallet extension was not driven by the tests (the test wallet is an EIP-1193 stub); WebKit and Firefox runs are F8.
+- **Next**: F8 validation, or F9 operator screens once the SDK has operator builders.
 
 ### 2026-12-05, Claude Code (M4.2 SDK, from the frontend side)
 
