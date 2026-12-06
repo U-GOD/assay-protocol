@@ -34,9 +34,12 @@ The SDK implements the typed boundary the console uses, version 2: [SDK boundary
 
 A refused or unmeasured swap is never reported as a violation, and a simulation is a prediction, not a result.
 
+## ENS names
+
+On a public deployment whose manifest records its parent label (written by `Deploy.s.sol`), `getNetwork` reports `ens: true` and the parent name, and each hook carries the name `<label>.<parent>.eth`. `getHook` adds the canonical check: the name counts only if the deployed `AssayResolver.canonicalHook(name)` returns the same hook, which requires the live ENS routing to point the parent at Assay and the registry to hold the parent's routing roles alone. Local stacks stub ENS and report no names. Text records (`assay.status` and the others) are not read by the SDK; resolve them through the ENS Universal Resolver.
+
 ## Not available yet
 
-- ENS names and the canonical name check.
 - Reviews (`getReviews` reports that no review source is configured).
 - Builders for operator actions (register, bond, activate, change the hallmark, unbond).
 
