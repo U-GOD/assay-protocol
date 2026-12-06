@@ -43,6 +43,14 @@ export function errorWording(e: ProtocolError): Wording {
       return { tone: "neutral", title: "Rejected in the wallet", text: `${e.message} Nothing was sent.` };
     case "rpc":
       return { tone: "neutral", title: "The network request failed", text: `${e.message}${e.retryable ? " Wait a moment, then try again." : ""}` };
+    case "deployment":
+      return { tone: "neutral", title: "The Assay deployment cannot be used on this network", text: e.message };
+    case "token":
+      return e.reason === "insufficient-balance"
+        ? { tone: "neutral", title: "Your balance of the input token is too low", text: "Nothing was sent. A failed swap is not a violation." }
+        : { tone: "neutral", title: "The input token could not be transferred", text: "The token refused the transfer to the router. Nothing was recorded against the hook." };
+    case "invalid-request":
+      return { tone: "neutral", title: "The request is not valid", text: e.message };
     case "registry":
     case "vault":
       return { tone: "neutral", title: `The ${e.kind} refused the request`, text: `Error ${e.name}.` };
