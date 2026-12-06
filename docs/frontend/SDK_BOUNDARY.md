@@ -14,7 +14,7 @@ Status: agreed boundary, 2026-12-05 (maintainer decision FD-1); interface versio
    All of that is the SDK's.
 2. **The console depends only on the TypeScript interface in `console/src/protocol/boundary.ts`.** That file mirrors section 3 of this document and contains types only.
 3. **Two implementations of the interface may exist:**
-   - `sdk` adapter: a thin mapping from the real SDK to the interface. Written by whoever integrates M4.2, in `console/src/protocol/sdk-adapter.ts`.
+   - `sdk` adapter: the real SDK, in `console/src/protocol/sdk-adapter.ts` (F7). The SDK implements the interface directly, so the adapter only chooses the deployment manifest and the RPC endpoint.
    - `fixture` adapter: development data for isolated UI work, in `console/src/protocol/fixtures/`.
 
    It is enabled only when `NEXT_PUBLIC_ASSAY_DATA=fixture`. Every object it returns carries `source: "fixture"`, and the console shows a persistent banner "Development fixture data. Not protocol state." whenever it is active. Fixture values are internally consistent (the bound follows D-003), but they are never presented as chain data.
@@ -36,7 +36,7 @@ Status: agreed boundary, 2026-12-05 (maintainer decision FD-1); interface versio
 
 ## 3. Interface
 
-Version 2 (M4.2). `sdk/src/types.ts` is this block with `export` added; `console/src/protocol/boundary.ts` still mirrors version 1 until the console migrates in F7 (differences in section 5).
+Version 2 (M4.2). `sdk/src/types.ts` is this block with `export` added, and `console/src/protocol/boundary.ts` is identical to it (since F7; checked by `console/tests/unit/boundary.test.ts`). Differences from version 1 are in section 5.
 
 ```ts
 type Address = `0x${string}`;
