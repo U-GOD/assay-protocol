@@ -11,6 +11,7 @@
     "build:fixture": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=fixture ASSAY_DIST_DIR=.next-fixture next build",
     "build:sdk": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_DIST_DIR=.next-sdk next build",
     "build:sepolia": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_MANIFEST=../contracts/deployments/sepolia.json ASSAY_DIST_DIR=.next-sepolia next build",
+    "build:vercel": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_MANIFEST=../contracts/deployments/sepolia.json next build",
     "build:sepolia-fork": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_MANIFEST=../contracts/deployments/dry-run/sepolia-fork.json NEXT_PUBLIC_SEPOLIA_RPC_URL=http://127.0.0.1:8556 ASSAY_DIST_DIR=.next-sepolia-fork next build",
     "start": "next start --port 3100",
     "start:fixture": "ASSAY_DIST_DIR=.next-fixture next start --port 3101",
