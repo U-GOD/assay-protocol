@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type ComponentType, useCallback, useEffect, useState } from "react";
-import { rpcUrlFor, isLocalChain } from "@/config/networks";
+import { rpcUrlFor } from "@/config/networks";
 import { useProtocolState, useRead } from "../data";
 import { Empty, Loading, PageHead, ReadError, Unavailable } from "../ui";
 import { SwapForm } from "./SwapForm";
@@ -69,14 +69,12 @@ export function Swap() {
 
   const n = network.data;
   const rpcUrl = rpcUrlFor(n.chainId);
-  if (!isLocalChain(n.chainId) || !rpcUrl) {
+  if (!rpcUrl) {
     return (
       <>
         <PageHead title="Guarded swap">{intro}</PageHead>
         <Empty title="Swaps are not available on this network">
-          {!isLocalChain(n.chainId)
-            ? `Transactions on public networks stay disabled until an Assay deployment there is recorded. This build points at ${n.name} (chain ${n.chainId}).`
-            : `No RPC endpoint is configured for chain ${n.chainId} in this build.`}
+          {`No RPC endpoint is configured for ${n.name} (chain ${n.chainId}) in this build.`}
         </Empty>
       </>
     );
