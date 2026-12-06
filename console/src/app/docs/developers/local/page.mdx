@@ -27,7 +27,7 @@ The application reads protocol data only through the SDK boundary. `NEXT_PUBLIC_
 
 ## Local demo with the real SDK
 
-The `sdk` build runs the application against the repository's contracts through the SDK. Today that means the local DevStack deployment: no public deployment exists.
+The `sdk` build runs the application against the repository's contracts through the SDK, using the local DevStack deployment. `pnpm build:sepolia` builds the same application for Sepolia from `contracts/deployments/sepolia.json` (no public deployment exists yet), and `pnpm build:sepolia-fork` for a local Sepolia fork rehearsal; see `docs/DEPLOYMENTS.md` in the repository.
 
 1. Start a fresh `anvil` and deploy DevStack, as in [Local stack (DevStack)](/docs/developers/devstack). This writes `contracts/deployments/local.json`.
 2. Build and serve, from the repository root:
