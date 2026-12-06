@@ -32,7 +32,7 @@ export function ThemeToggle() {
     <label className={styles.label}>
       <span className="visually-hidden">Theme</span>
       <select className={styles.select} value={choice} onChange={(e) => apply(e.target.value as Choice)}>
-        <option value="system">System theme</option>
+        <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>
