@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicClient } from "viem";
-import { isHeadLag, LogScanner, ScanError } from "../src/events.js";
+import { isHeadLag, LogScanner, retryHeadLag, ScanError } from "../src/events.js";
 
 const lag = Object.assign(new Error("RPC Request failed."), {
   details: "block range extends beyond current head block: requested 12281832, head 12281831",
@@ -41,4 +41,15 @@ describe("LogScanner and a lagging RPC node", () => {
     expect(calls).toHaveLength(1);
     expect(s.head).toBe(9n);
   });
+});
+
+describe("retryHeadLag", () => {
+  it("returns once the lagging node catches up, and rethrows anything else at once", async () => {
+    let n = 0;
+    await expect(retryHeadLag(async () => (++n < 2 ? Promise.reject(lag) : "ok"))).resolves.toBe("ok");
+    expect(n).toBe(2);
+    let m = 0;
+    await expect(retryHeadLag(async () => { m++; throw new Error("execution reverted"); })).rejects.toThrow("execution reverted");
+    expect(m).toBe(1);
+  }, 10_000);
 });
