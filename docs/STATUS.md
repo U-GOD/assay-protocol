@@ -32,7 +32,7 @@ Last updated: 2026-12-05 by Claude Code.
 | M4.2 | SDK core (`sdk/`), implementing `docs/frontend/SDK_BOUNDARY.md` | Claude Code (reassigned from Cursor by the maintainer, 2026-12-05) | TESTED (boundary scope; not COMPLETE) | 2026-12-05 | Boundary version 2 implemented; 56 unit and 45 integration tests pass against the repository contracts on isolated local Anvil (DevStack). Not done: `canonical.ts` (ENS), reviews, operator builders, a Sepolia-fork run, independent review. See the handoff entry |
 | M4.3 to M4.5 | SDK quote port, live deployment, indexer | Cursor | NOT STARTED | | M4.4 blocked on B3 and B9 |
 | M5.1 to M5.6 | Agents, MCP, console, submission | Cursor, DeepSeek | NOT STARTED | | |
-| FE | Frontend: public site, application, documentation (maintainer brief 2026-12-05; supersedes the M5.5 console scope) | Claude Code | IN PROGRESS | 2026-12-05 | Decisions approved 2026-12-05 (`console/`; SDK consumed through `docs/frontend/SDK_BOUNDARY.md`). F1 to F6 done (foundation, local DevStack, public site, documentation, read-only application and guarded swap workflow on fixtures); the swap is not production-ready until M4.2; next F7, now unblocked by M4.2 for swaps and reads. Tracked in `docs/frontend/STATUS.md` |
+| FE | Frontend: public site, application, documentation (maintainer brief 2026-12-05; supersedes the M5.5 console scope) | Claude Code | IN PROGRESS | 2026-12-05 | Decisions approved 2026-12-05 (`console/`; SDK consumed through `docs/frontend/SDK_BOUNDARY.md`). F1 to F7 done (foundation, local DevStack, public site, documentation, read-only application, guarded swap, and SDK integration verified in the browser on local Anvil); next F8. Tracked in `docs/frontend/STATUS.md` |
 | DS-1 | Specification consistency check | DeepSeek | NOT STARTED | | ready |
 | DS-2 | Glossary | DeepSeek | NOT STARTED | | ready |
 | DS-3 | Reproduction guide | DeepSeek | NOT STARTED | | ready |
@@ -79,6 +79,7 @@ Recorded results. Commands run from `contracts/`.
 
 | Date | Command | Result |
 |---|---|---|
+| 2026-12-06 | from `console/`: `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:fixture`, `pnpm build:sdk`, `pnpm e2e` | typecheck passes; unit 81 of 81; three builds pass; e2e 163 of 163 (6.5 min), including `sdk.spec.ts` against local Anvil with DevStack (honest swap executes, violation recorded with hook suspended and bond frozen, refusal, stale preview, failed transaction); SDK project rerun alone after adding activity checks: 6 of 6. SDK integration suite not rerun (no SDK code change; one comment line in `sdk/src/types.ts`) |
 | 2026-12-05 | from `sdk/`: `pnpm typecheck`, `pnpm build` | both pass (TypeScript 6.0.3, strict) |
 | 2026-12-05 | from `sdk/`: `pnpm test` (unit, no network) | 56 of 56, 5 files |
 | 2026-12-05 | from `sdk/`: `pnpm test:integration` (starts `anvil` 1.9.0 on 127.0.0.1:8555, deploys `DevStack.s.sol` with `--unlocked`, reverts to a snapshot after each test) | 45 of 45, 5 files, 206.7 s; includes ABIs checked against `forge inspect` for AssayRouter, AssayRegistry and BondVault. Anvil stopped afterwards (port 8555 free) |
@@ -327,3 +328,16 @@ Template:
 - Ready for Cursor: M4.3 (quote port) can build on `sdk/`; independent review of M4.2.
 - Ready for DeepSeek: none.
 - Notes: no private key in the SDK or its tests (Anvil unlocked accounts only); nothing broadcast to a public network; nothing pushed. Integration tests overwrite the git-ignored `contracts/deployments/local.json` with DevStack's deterministic content and need port 8555 free.
+
+### 2026-12-06, Claude Code (fifteenth entry: F7 SDK integration)
+- Last completed: F7 done for the swap and read paths. The console uses the real SDK through boundary version 2; verified in the browser against local Anvil with DevStack and the repository contracts. Details and the exact journey in `docs/frontend/STATUS.md` (F7 evidence).
+- Files changed: `console/` (boundary, SDK adapter, loader, swap form, machine, wallet, wording, read errors, application layout, fixture adapter, `next.config.ts`, `package.json`, `tsconfig.json`, Playwright configuration, unit and end-to-end tests, five docs pages), `pnpm-lock.yaml`, `.gitignore` (`.next-sdk/`), `docs/frontend/SDK_BOUNDARY.md` (statements about the console's version), `sdk/src/types.ts` (header comment only), both STATUS files.
+- Commits: from the F7 boundary commit to this entry, one file per commit.
+- Tests run: see Test results (2026-12-06).
+- Failures: none outstanding. Found and fixed: the application bar said "No protocol data" in SDK builds.
+- Decisions made: the deployment manifest is inlined at build time (`ASSAY_MANIFEST`); every console build builds the SDK first; the SDK end-to-end project runs after the fixture project. No D-xxx entry.
+- Open questions: none new. Still open from M4.2: reviews, ENS, operator builders, `eth_simulateV1` on Sepolia, the Sepolia manifest's deployment block.
+- Next task for Claude Code: F8 validation.
+- Ready for Cursor: review of M4.2 and F7.
+- Ready for DeepSeek: none.
+- Notes: the real end-to-end demo can be recorded on local Anvil (steps in the frontend handoff). Nothing deployed, broadcast to a public network, or pushed.
