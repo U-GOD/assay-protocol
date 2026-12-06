@@ -34,6 +34,18 @@ export function isHeadLag(e: unknown): boolean {
   return false;
 }
 
+/** Runs `read`, and runs it again while the RPC answers that the requested block is past the serving node's head. */
+export async function retryHeadLag<T>(read: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (e) {
+      if (attempt >= HEAD_LAG_ATTEMPTS || !isHeadLag(e)) throw e;
+      await new Promise((r) => setTimeout(r, HEAD_LAG_DELAY_MS));
+    }
+  }
+}
+
 /** Incremental log reader for a fixed set of addresses (and optionally one event topic). */
 export class LogScanner {
   private logs: Log[] = [];
