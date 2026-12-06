@@ -1,6 +1,33 @@
-.status { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 500; font-size: var(--text-small); }
-.status::before { content: ""; width: 9px; height: 9px; background: currentColor; flex: none; }
-.ok { color: var(--ok); }
-.bad { color: var(--bad); }
-.warn { color: var(--warn); }
-.neutral { color: var(--neutral); }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+  letter-spacing: -0.005em;
+}
+
+.status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  flex: none;
+  border-radius: 1px;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.neutral {
+  color: var(--neutral);
+}
