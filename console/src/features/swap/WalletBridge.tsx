@@ -91,7 +91,7 @@ function Bridge({ chainId, onChange }: Props) {
       waitForReceipt: async (hash) => {
         if (!client) throw new Error("No RPC client for this chain.");
         const r = await client.waitForTransactionReceipt({ hash });
-        return { status: r.status, blockNumber: r.blockNumber, logs: r.logs.map((l) => ({ address: l.address, topics: l.topics, data: l.data })) };
+        return { status: r.status, blockNumber: r.blockNumber, logs: r.logs.map((l) => ({ address: l.address, topics: l.topics, data: l.data, logIndex: l.logIndex })) };
       },
     });
     // The mutation objects change identity every render; their state fields are the real dependencies.
