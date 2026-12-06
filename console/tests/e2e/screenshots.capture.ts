@@ -127,10 +127,3 @@ test("violation predicted, then recorded", async ({ page }) => {
   await expect(main(page).getByRole("rowheader", { name: "Violation recorded" })).toHaveCount(1, { timeout: 60_000 });
   await shot(page, "08-activity");
 });
-
-test("dark theme", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
-  await page.evaluate(() => document.fonts.ready);
-  await shot(page, "09-landing-dark");
-});
