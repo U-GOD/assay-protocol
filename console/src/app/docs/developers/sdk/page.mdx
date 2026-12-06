@@ -2,22 +2,42 @@ export const metadata = { title: "SDK" };
 
 # SDK
 
-<Source kind="planned" />
+The TypeScript SDK is in the repository at `sdk/` (package `@assay/sdk`, viem). It is not published to a package registry. It is tested against the repository's contracts on a local Anvil chain; no public deployment exists yet.
 
-The TypeScript SDK (`sdk/`, viem) is in development. It will provide addresses per network, reads of hooks, hallmarks, bonds and events, swap simulation, transaction builders and decoding of outcomes and errors.
+It checks a deployment against the chain, reads hooks, hallmarks, bonds, pools and events, simulates guarded swaps, builds unsigned transactions, and decodes outcomes and errors. It holds no keys and sends nothing: your wallet signs and sends the requests it builds.
 
-## The interface the console uses
+## Create a client
 
-The console is built against a typed boundary that the SDK will implement. It is public in the repository: [SDK boundary](https://github.com/U-GOD/assay-protocol/blob/main/docs/frontend/SDK_BOUNDARY.md). The main calls:
+```ts
+import { createAssayProtocol, parseManifest } from "@assay/sdk";
+
+const deployment = parseManifest(manifestJson); // a deployment manifest, e.g. contracts/deployments/local.json
+const assay = createAssayProtocol({ deployment, rpcUrl: "http://127.0.0.1:8545" });
+const network = await assay.getNetwork(); // rejects with a "deployment" error if the contracts are not there
+```
+
+## The interface
+
+The SDK implements the typed boundary the console uses, version 2: [SDK boundary](https://github.com/U-GOD/assay-protocol/blob/main/docs/frontend/SDK_BOUNDARY.md). The main calls:
 
 | Call | Returns |
 | --- | --- |
 | `getNetwork()` | Network, contract addresses, deployment block, whether ENS is available |
 | `listHooks()`, `getHook(address)` | Status, hallmark, bond, guardability, permissions |
 | `listPools({ hook })` | Pools using a hook, and whether each is supported |
-| `listEvents(filter)` | Decoded protocol events |
-| `previewSwap(request)` | The predicted outcome from a simulation |
-| `buildSwap`, `buildApproval`, `buildSettle` | Unsigned transaction requests |
-| `decodeSwapReceipt`, `decodeError` | Typed outcomes and errors |
+| `getTokenState(token, account)` | Balance, and allowance for `AssayRouter` |
+| `listEvents(filter)` | Decoded protocol events, complete or rejected, never partial |
+| `previewSwap(request)` | The predicted outcome from a simulation, the approval needed, and a hash of the state it depends on |
+| `isPreviewCurrent(request, preview)` | Whether that state is unchanged, checked before sending |
+| `buildApproval`, `buildSwap`, `buildSettle` | Unsigned transaction requests |
+| `decodeSwapReceipt(receipt, request)`, `decodeError` | Typed outcomes and errors |
 
-Until the SDK ships, use the contract calls in [Contract interfaces](/docs/developers/interfaces).
+A refused or unmeasured swap is never reported as a violation, and a simulation is a prediction, not a result.
+
+## Not available yet
+
+- ENS names and the canonical name check.
+- Reviews (`getReviews` reports that no review source is configured).
+- Builders for operator actions (register, bond, activate, change the hallmark, unbond).
+
+For those, use the contract calls in [Contract interfaces](/docs/developers/interfaces).
