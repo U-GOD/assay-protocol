@@ -16,7 +16,7 @@ import {
 } from "viem";
 import { erc20Abi, poolManagerAbi, registryAbi, resolverAbi, routerAbi, vaultAbi } from "./abi.js";
 import { decodeError, decodeRevertData } from "./errors.js";
-import { decodeProtocolLog, LogScanner, toProtocolEvents } from "./events.js";
+import { decodeProtocolLog, LogScanner, retryHeadLag, toProtocolEvents } from "./events.js";
 import { dnsEncode, effectiveHallmark, hallmarkOf, permissionsOf, replayHallmark, statusOf } from "./hooks.js";
 import { type Deployment, DeploymentError } from "./manifest.js";
 import { AssayError, checkAddress, checkRequest, encodeApproval, encodeSwap, inputNeeded, invalid, outcomeFromLogs, type PoolKey } from "./swap.js";
@@ -80,8 +80,9 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
   const initializeTopic = encodeEventTopics({ abi: poolManagerAbi, eventName: "Initialize" })[0] as Hash;
   const poolLogs = new LogScanner(client, [c.poolManager], d.deploymentBlock, chunk, initializeTopic);
 
+  // Reads pinned to a block are retried while a load-balanced RPC serves them from a node that has not reached it.
   const read = <T>(address: Address, abi: readonly unknown[], functionName: string, args: readonly unknown[] = [], blockNumber?: bigint) =>
-    client.readContract({ address, abi: abi as never, functionName: functionName as never, args: args as never, ...(blockNumber !== undefined ? { blockNumber } : {}) }) as Promise<T>;
+    retryHeadLag(() => client.readContract({ address, abi: abi as never, functionName: functionName as never, args: args as never, ...(blockNumber !== undefined ? { blockNumber } : {}) }) as Promise<T>);
 
   // ---------------------------------------------------------------- deployment
   let validated: Promise<void> | null = null;
@@ -276,8 +277,8 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
     const slot0 = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [r.poolId, POOLS_SLOT]));
     const liquidity = `0x${(BigInt(slot0) + LIQUIDITY_OFFSET).toString(16).padStart(64, "0")}` as Hash;
     const [guard, words, balance, allowance] = await Promise.all([
-      client.call({ to: c.registry, data: encodeFunctionData({ abi: registryAbi, functionName: "guardView", args: [key.hooks] }), blockNumber: block }),
-      client.call({ to: c.poolManager, data: encodeFunctionData({ abi: poolManagerAbi, functionName: "extsload", args: [[slot0, liquidity]] }), blockNumber: block }),
+      retryHeadLag(() => client.call({ to: c.registry, data: encodeFunctionData({ abi: registryAbi, functionName: "guardView", args: [key.hooks] }), blockNumber: block })),
+      retryHeadLag(() => client.call({ to: c.poolManager, data: encodeFunctionData({ abi: poolManagerAbi, functionName: "extsload", args: [[slot0, liquidity]] }), blockNumber: block })),
       token === zero ? Promise.resolve(0n) : read<bigint>(token, erc20Abi, "balanceOf", [r.account], block),
       token === zero ? Promise.resolve(0n) : read<bigint>(token, erc20Abi, "allowance", [r.account, c.router], block),
     ]);
@@ -444,7 +445,7 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
 
         let result;
         try {
-          result = await client.simulateBlocks({ blockNumber: block, validation: false, blocks: [{ calls }] });
+          result = await retryHeadLag(() => client.simulateBlocks({ blockNumber: block, validation: false, blocks: [{ calls }] }));
         } catch (e) {
           const pe = decodeError(e);
           const msg = pe.kind === "rpc" ? pe.message : "";
@@ -520,10 +521,11 @@ export function createAssayProtocol(config: AssayConfig): AssayProtocol {
           if (logIndex === undefined) throw invalid("The receipt's logs have no log index; the hallmark in force cannot be determined.");
           // The hallmark in force at the swap: the record at the end of the previous block, plus this block's
           // hallmark events before the swap, with the loosening ETA judged at this block's timestamp.
+          // The receipt can come from a node ahead of the one that serves these reads, so a lagging node is retried.
           const [rec, blk, logs] = await Promise.all([
             read<RawRecord>(c.registry, registryAbi, "record", [key.hooks], block - 1n),
-            client.getBlock({ blockNumber: block }),
-            client.getLogs({ address: c.registry, fromBlock: block, toBlock: block }),
+            retryHeadLag(() => client.getBlock({ blockNumber: block })),
+            retryHeadLag(() => client.getLogs({ address: c.registry, fromBlock: block, toBlock: block })),
           ]);
           const events = logs
             .filter((l) => (l.logIndex ?? 0) < logIndex)
