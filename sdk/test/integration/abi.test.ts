@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { toEventSelector, toFunctionSelector } from "viem";
 import { describe, expect, it } from "vitest";
-import { meterErrorsAbi, registryAbi, routerAbi, vaultAbi } from "../../src/abi.js";
+import { meterErrorsAbi, registryAbi, resolverAbi, routerAbi, vaultAbi } from "../../src/abi.js";
 
 const contracts = resolve(import.meta.dirname, "../../../contracts");
 const inspect = (name: string, what: "errors" | "events" | "methodIdentifiers") =>
@@ -31,4 +31,9 @@ describe("ABIs match the compiled contracts", () => {
       for (const fn of all.filter((x) => x.type === "function")) expect(methods, sig(fn)).toContain(toFunctionSelector(fn as never).toLowerCase());
     });
   }
+  // The SDK calls one AssayResolver function (the canonical check for hook names) and decodes none of its errors.
+  it("AssayResolver", () => {
+    const methods = Object.values(inspect("AssayResolver", "methodIdentifiers")).map((s) => `0x${s}`.toLowerCase());
+    for (const fn of (resolverAbi as unknown as readonly Item[]).filter((x) => x.type === "function")) expect(methods, sig(fn)).toContain(toFunctionSelector(fn as never).toLowerCase());
+  });
 });
