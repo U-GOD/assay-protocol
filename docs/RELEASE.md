@@ -10,17 +10,18 @@ Status words: **COMPLETE** (done), **TESTED** (done and verified by an executed 
 |---|---|---|
 | Contracts (M1 to M3), SDK (M4.2), console (F1 to F7) | TESTED | `docs/STATUS.md`, `docs/frontend/STATUS.md` |
 | Offline Foundry suite (all non-fork tests) | TESTED | 2026-12-06: 333 passed, 0 failed, 0 skipped, 22 suites (`forge test --no-match-path "test/fork/*"`) |
-| SDK unit and Anvil integration tests | TESTED | 2026-12-06, on the current SDK sources: unit 58 of 58, integration 46 of 46 (the integration run includes the resolver ABI against `forge inspect`) |
-| Console typecheck and unit tests | TESTED | 2026-12-06: `pnpm typecheck` clean, `pnpm test` 81 of 81 |
-| Console browser suite (default, fixture and SDK builds, axe checks at 1440, 768, 390 and 320 px, both themes) | TESTED | 2026-12-06: 162 of 163 in the full run. The one failure, `all 64 documentation pages at 1440px`, hit its 240 s timeout on a machine shared with another worktree's dev server and typecheck; run alone it passed in 3.0 min with no overflow, heading or axe problems on any page |
-| Swap page JavaScript budget | TESTED | 29.1 KB page-specific against the 30 KB limit (SDK build, `scripts/js-report.mjs`) |
+| Full Foundry suite | TESTED | 2026-12-06, after the frontend integration: `forge test`, 28 suites, 380 passed, 0 failed, 4 skipped (the 333 offline tests plus the fork suites; the 4 skips need a fork RPC) |
+| SDK unit and Anvil integration tests | TESTED | 2026-12-06, after the frontend integration: unit 61 of 61 (58 plus 3 for the lagging-node retry in `LogScanner`), integration 46 of 46 (the integration run includes the resolver ABI against `forge inspect`) |
+| Console typecheck and unit tests | TESTED | 2026-12-06, after the frontend integration: `pnpm typecheck` clean, `pnpm test` 81 of 81 |
+| Console browser suite (default, fixture and SDK builds, axe checks at 1440, 768, 390 and 320 px, both themes) | TESTED | 2026-12-06, on the integrated redesign: 163 of 163 (default, fixture and SDK builds; the SDK project runs real guarded swaps on local Anvil) |
+| JavaScript budget | TESTED | 2026-12-06, after the frontend integration: all four builds within 30 KB page-specific; the swap page is 29.5 KB in the Sepolia build (`scripts/js-report.mjs`) |
 | Deployment safety fixes: `deploymentBlock`, `config()` hides the secret (DR-04), sole routing roles in `check()` (DR-05a), 1-hour commitment margin (DR-07) | TESTED | `test/fork/Deploy.fork.t.sol` 9 of 9, `test/script/DeployConfig.t.sol` 1 of 1 |
 | Sepolia demo stack (`SepoliaDemo.s.sol`, `AssayDemoHook`) | TESTED | `test/fork/SepoliaDemo.fork.t.sol` |
 | Full rehearsal on a fresh Sepolia fork (both phases, `check()`, demo stack) | TESTED | 2026-12-06, twice: forks near blocks 12,279,725 and 12,280,910, 37 transactions each, all successful, identical gas (section 3) |
 | Console Sepolia build against the rehearsed fork | TESTED | 2026-12-06, after the second rehearsal: `pnpm e2e:sepolia-fork` 4 of 4 (chain read from the deployment block, honest swap executed and decoded, owner-only fee change then violation recorded and bond frozen, bait pool refused afterwards). The spec's pool labels were updated to the full ENS names (`steady.assay.eth: …`) that the console now shows on networks with ENS |
 | SDK ENS names with the deployed resolver's canonical check | TESTED | SDK unit tests, `e2e:sepolia-fork` |
 | Broadcast logs, `.env` and secrets kept out of git | COMPLETE | `.gitignore` covers `contracts/broadcast/*/11155111/`; no secret value in tracked files or history (scan on 2026-12-06, counts only) |
-| README screenshots | TESTED | Nine PNGs in `docs/assets/screenshots/`, captured 2026-12-06 by `pnpm screenshots` (5 of 5 capture steps passed) from the SDK build on local Anvil with DevStack; every README image link resolves |
+| README screenshots | TESTED | Show the previous design. Nine PNGs in `docs/assets/screenshots/`, captured 2026-12-06 by `pnpm screenshots` (5 of 5 capture steps passed) from the SDK build on local Anvil with DevStack; every README image link resolves |
 | README, demo guide | COMPLETE | `README.md`, `docs/DEMO.md` |
 | Deployer funded | COMPLETE | 0.4049 ETH, nonce 0, read through PublicNode at Sepolia block 12,280,910 on 2026-12-06 (needs about 0.1002 ETH) |
 | Keystore address equals `DEPLOYER` | COMPLETE | The maintainer ran `cast wallet address --account assay-sepolia-deployer` on 2026-12-06: `0x277DcB2e1130711029ba35d7bdf414328d5105EC`, equal to `DEPLOYER` in `.env` (compared read-only) |
@@ -28,6 +29,9 @@ Status words: **COMPLETE** (done), **TESTED** (done and verified by an executed 
 | `DEMO_OPERATOR`, `DEMO_TRADERS` in `.env` | COMPLETE | Validated read-only on 2026-12-06: `DEMO_OPERATOR` equals `DEPLOYER`; `DEMO_TRADERS` is one checksummed address, an externally owned account distinct from `DEPLOYER` and `REVIEW_ADMIN`. It holds 0 Sepolia ETH: the demo script mints it 10,000 of each demo token but sends no ETH, so it needs about 0.01 Sepolia ETH for gas before the demo |
 | Commits of the release work | COMPLETE | 2026-12-06, after the maintainer closed Cursor: one file per commit on local `main`, each checked for exactly one staged file and for `.env` secret values. Not pushed; `origin/main` still at `f4af200` |
 | Public Sepolia deployment (protocol, then demo stack) | COMPLETE | 2026-12-06, approved by the maintainer and signed by them: phase 1 at block 12,281,186; phase 2, 11 transactions, blocks 12,281,196 to 12,281,206; `check()` passed; demo stack, 23 transactions, blocks 12,281,227 to 12,281,250; demo `check()` both hooks active. Addresses and hashes: `docs/DEPLOYMENTS.md` |
+| Frontend redesign integrated (branch `frontend-integration`, merged into `main`) | TESTED | 2026-12-06: the approved white, blue and pink design; deployment wording corrected; Sepolia build read-only against live Sepolia: overview, hooks, `steady` page, activity and swap pages read the real deployment through PublicNode only, no fixture data, no page errors |
+| Live swap page read error ("block range extends beyond current head") | COMPLETE | Cause: PublicNode serves the head and `eth_getLogs` from different nodes; a lagging node rejected the range. `LogScanner` now waits and asks again (up to 4 attempts) for that error only. Three consecutive live checks clean afterwards |
+| Production hosting of the console | NOT STARTED | The repository has no hosting configuration, workflow or credentials (no Vercel, Netlify, Pages or CI files). Run locally: `cd console && pnpm build:sepolia && pnpm start:sepolia`, http://127.0.0.1:3104 |
 | Demo video | NOT STARTED | Needs the maintainer's voice; guide in `docs/DEMO.md` |
 
 ## 2. Sepolia command sheet
