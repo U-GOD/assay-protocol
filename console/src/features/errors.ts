@@ -19,5 +19,15 @@ export function describeReadError(error: unknown): string {
       ? `The network is limiting requests. Wait a moment, then try again. (${e.message})`
       : `The network could not be read. (${e.message})`;
   }
+  if (e?.kind === "deployment") {
+    const why = {
+      "wrong-chain": "The RPC endpoint serves a different chain than the deployment.",
+      "missing-code": "The Assay contracts are not deployed at the configured addresses on this network.",
+      wiring: "The contracts at the configured addresses are not one Assay deployment.",
+      "not-configured": "This build has no Assay deployment configured for this.",
+      "unsupported-rpc": "The RPC endpoint does not support a method the application needs.",
+    }[e.reason];
+    return `${why} (${e.message})`;
+  }
   return "Protocol data could not be read.";
 }
