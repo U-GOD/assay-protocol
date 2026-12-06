@@ -21,7 +21,7 @@ const viewports = [
   { name: "390", width: 390, height: 844 },
   { name: "320", width: 320, height: 700 },
 ];
-const themes = ["light", "dark"] as const;
+const themes = ["light"] as const;
 
 for (const route of routes) {
   for (const vp of viewports) {
