@@ -54,7 +54,8 @@ export default function ProtocolPage() {
           <h2 id="components">Components</h2>
         </div>
         <div className={site.body}>
-          <table className={site.table}>
+          <div className={site.tableScroll} role="group" aria-label="Table, scrolls horizontally on narrow screens" tabIndex={0}>
+<table className={site.table}>
             <thead>
               <tr>
                 <th scope="col">Component</th>
@@ -72,6 +73,7 @@ export default function ProtocolPage() {
               ))}
             </tbody>
           </table>
+</div>
         </div>
       </section>
 
@@ -81,7 +83,8 @@ export default function ProtocolPage() {
           <p>Fixed in the contracts or set once at deployment. None can be changed afterwards.</p>
         </div>
         <div className={site.body}>
-          <table className={site.table}>
+          <div className={site.tableScroll} role="group" aria-label="Table, scrolls horizontally on narrow screens" tabIndex={0}>
+<table className={site.table}>
             <thead>
               <tr>
                 <th scope="col">Parameter</th>
@@ -99,6 +102,7 @@ export default function ProtocolPage() {
               ))}
             </tbody>
           </table>
+</div>
         </div>
       </section>
 
