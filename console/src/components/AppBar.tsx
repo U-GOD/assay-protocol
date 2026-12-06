@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { appNav } from "./nav";
 import { ThemeToggle } from "./ThemeToggle";
+import { WalletSlot } from "./WalletSlot";
 import { Wordmark } from "./Wordmark";
 import styles from "./AppBar.module.css";
 
@@ -35,6 +36,7 @@ export function AppBar({ networkLabel }: { networkLabel: string }) {
             {networkLabel}
           </span>
           <ThemeToggle />
+          <WalletSlot />
         </div>
       </div>
     </header>
