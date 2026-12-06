@@ -9,6 +9,11 @@ import {AssayResolver} from "../../src/registry/AssayResolver.sol";
 import {IAssayRegistry} from "../../src/interfaces/IAssayRegistry.sol";
 import {OwnableHookStub} from "../utils/NamerStubs.sol";
 
+interface IETHRegistryRoles {
+    function getTokenId(uint256 anyId) external view returns (uint256);
+    function grantRoles(uint256 anyId, uint256 roleBitmap, address account) external returns (bool);
+}
+
 interface IURDeploy {
     function resolve(bytes calldata name, bytes calldata data) external view returns (bytes memory, address);
 }
@@ -90,6 +95,7 @@ contract DeployForkTest is Test {
         assertEq(vm.parseJsonString(vm.readFile(file), ".stage"), "committed");
         assertEq(vm.parseJsonAddress(vm.readFile(file), ".contracts.registry"), p.registry);
         assertEq(vm.parseJsonUint(vm.readFile(file), ".firstNonce"), p.firstNonce);
+        assertFalse(vm.keyExistsJson(vm.readFile(file), ".deploymentBlock"), "no deployment block before phase 2");
 
         vm.warp(block.timestamp + 61);
         AssayDeployment.Result memory r = script.deployAndRegisterWith(c, file);
@@ -99,6 +105,10 @@ contract DeployForkTest is Test {
         assertEq(vm.parseJsonUint(j, ".parentExpiry"), r.parentExpiry);
         assertEq(vm.parseJsonUint(j, ".parentTokenId"), r.parentTokenId);
         assertEq(vm.parseJsonAddress(j, ".reviewAdmin"), address(0));
+        // The SDK reads events from deploymentBlock: it must not be after the first creation.
+        uint256 deploymentBlock = vm.parseJsonUint(j, ".deploymentBlock");
+        assertGt(deploymentBlock, 0);
+        assertLe(deploymentBlock, block.number);
         assertEq(script.checkWith(c, file), r.parentExpiry);
 
         AssayRegistry registry = AssayRegistry(p.registry);
@@ -173,7 +183,11 @@ contract DeployForkTest is Test {
         script.commitWith(c, file);
         vm.expectPartialRevert(AssayDeployment.CommitmentTooNew.selector);
         script.deployAndRegisterWith(c, file);
-        vm.warp(block.timestamp + 1 days + 1);
+        // DR-07: less than COMMITMENT_MARGIN left before MAX_COMMITMENT_AGE is already too late.
+        vm.warp(block.timestamp + 1 days - 30 minutes);
+        vm.expectPartialRevert(AssayDeployment.CommitmentTooOld.selector);
+        script.deployAndRegisterWith(c, file);
+        vm.warp(block.timestamp + 1 hours);
         vm.expectPartialRevert(AssayDeployment.CommitmentTooOld.selector);
         script.deployAndRegisterWith(c, file);
     }
@@ -224,6 +238,23 @@ contract DeployForkTest is Test {
         c = _config();
         c.reviewAdmin = multisig;
         vm.expectRevert(abi.encodeWithSelector(AssayDeployment.CheckFailed.selector, "review resolver root roles"));
+        script.checkWith(c, file);
+    }
+
+    /// DR-05 (a): a second holder of a parent routing role is caught, because AssayResolver then stops answering
+    /// canonically. The registry holds the admin roles, so it can grant ROLE_SET_RESOLVER to someone else.
+    function test_check_failsOnSecondRoutingRoleHolder() public {
+        AssayDeployment.Config memory c = _config();
+        string memory file = _file("soleRoles");
+        (AssayDeployment.Plan memory p,) = _run(c, file);
+        uint256 tokenId = IETHRegistryRoles(AssayDeployment.ETH_REGISTRY).getTokenId(uint256(keccak256(bytes(label))));
+        vm.prank(p.registry);
+        IETHRegistryRoles(AssayDeployment.ETH_REGISTRY).grantRoles(tokenId, 1 << 24, multisig); // ROLE_SET_RESOLVER
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                AssayDeployment.CheckFailed.selector, "registry is not the sole holder of the parent routing roles"
+            )
+        );
         script.checkWith(c, file);
     }
 
