@@ -42,3 +42,6 @@ next-env.d.ts
 console/test-results/
 console/playwright-report/
 console/screens/
+
+# Vercel CLI link and build output
+.vercel
