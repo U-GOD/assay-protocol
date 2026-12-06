@@ -9,7 +9,7 @@ A Uniswap v4 hook can advertise one cost and impose another. Assay makes the adv
   <br><sub>A recorded violation in the console. Local Anvil demo (DevStack), real contracts and SDK, not a public network.</sub>
 </p>
 
-**Status (2026-12-06).** The contracts, the TypeScript SDK and the console are implemented and tested. The full user journey (honest swap, predicted and recorded violation, suspension, frozen bond) runs in a real browser against the repository's contracts on local Anvil, and against a local fork of Sepolia. **Nothing is deployed on a public network yet.** The Sepolia deployment and demo stack are prepared and rehearsed on a fork, and wait for the maintainer's approval ([`docs/RELEASE.md`](docs/RELEASE.md)). No external audit has been performed.
+**Status (2026-12-06).** The contracts, the TypeScript SDK and the console are implemented and tested. The full user journey (honest swap, predicted and recorded violation, suspension, frozen bond) runs in a real browser against the repository's contracts on local Anvil, and against a local fork of Sepolia. **Assay is deployed on Sepolia** (2026-12-06): `AssayRouter` `0xe1E3e0db4A969a2695784c8b2E824c4b7386DC2C`, `AssayRegistry` `0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F`, under the ENS name `assay.eth`, with a demo stack whose hooks `steady.assay.eth` and `bait.assay.eth` are registered, bonded and active. All addresses and transactions: [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md). Nothing is deployed on Ethereum mainnet. No external audit has been performed.
 
 | | |
 |---|---|
@@ -100,7 +100,7 @@ Non-goals: protecting swaps that do not go through the Assay router, multi-hop r
 | `AssayRegistry` | Hook binding, operator, pinned code hash, hallmarks with timelock, status; ENSv2 `IRegistry` for hook names | Implemented and tested, including on a Sepolia fork |
 | `BondVault` | Native ETH bonds, unbonding, freezing, bounty accounting, burn | Implemented and tested |
 | `AssayResolver` | ENSIP-10 resolver serving records computed from registry and vault state | Implemented and tested, including on a Sepolia fork; reviewed (internal and independent; no external audit) |
-| Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Setup script written and tested on a fork (M3.2); not deployed |
+| Review resolver | An instance of the live ENS `PermissionedResolver`, one record key per reviewer | Deployed on Sepolia with the protocol (2026-12-06); no reviewers configured yet |
 | SDK (`sdk/`) | TypeScript reads, simulation (`eth_simulateV1`), transaction builders and receipt decoding, from a deployment manifest | Implemented and tested |
 | Console (`console/`) | Site, documentation and application: hooks, activity, guarded swap with a browser wallet | Implemented and tested in a browser |
 | Indexer, agents | Off-chain tooling built on the contracts | Planned |
@@ -354,7 +354,7 @@ Results recorded in [`docs/STATUS.md`](docs/STATUS.md) and [`docs/RELEASE.md`](d
 | M4.1 | Deployment scripts and review | Tested on a fork |
 | M4.2 | SDK | Tested (unit and local Anvil integration) |
 | F1 to F7 | Console: design system, DevStack, site, documentation, read-only screens, guarded swap, real SDK integration | Tested in a real browser on local Anvil |
-| M4.4 | Sepolia deployment and demo stack | Prepared and rehearsed on a fork; **not deployed**, awaiting approval |
+| M4.4 | Sepolia deployment and demo stack | **Deployed on Sepolia** (2026-12-06): protocol, `assay.eth`, demo stack; `check()` passed |
 | M4.5, M5.x | Indexer, agents | Not started |
 
 The authoritative status, with test results, is [`docs/STATUS.md`](docs/STATUS.md).
