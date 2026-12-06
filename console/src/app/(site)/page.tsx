@@ -286,8 +286,8 @@ forge script script/DevStack.s.sol --sig "demo()" --rpc-url http://127.0.0.1:854
                 audit has been performed.
               </li>
               <li>
-                <strong>Deployment.</strong> Nothing is deployed on a public network yet. The application shows no
-                protocol data until a network is configured.
+                <strong>Deployment.</strong> Deployed on Sepolia, a public test network, under <code>assay.eth</code>.
+                Nothing is deployed on Ethereum mainnet.
               </li>
             </ul>
           </div>
