@@ -133,6 +133,9 @@ export const poolManagerAbi = parseAbi([
   "function extsload(bytes32[] slots) view returns (bytes32[] values)",
 ]);
 
+/** AssayResolver (contracts/src/registry/AssayResolver.sol): the canonical check for a DNS-encoded hook name. */
+export const resolverAbi = parseAbi(["function canonicalHook(bytes name) view returns (address hook, uint8 status)"]);
+
 export const erc20Abi = parseAbi([
   "function approve(address spender, uint256 amount) returns (bool)",
   "function allowance(address owner, address spender) view returns (uint256)",
