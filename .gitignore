@@ -3,6 +3,9 @@ contracts/out/
 contracts/cache/
 contracts/broadcast/*/31337/
 contracts/broadcast/**/dry-run/
+# Sepolia broadcast logs: the Deploy.s.sol phase-2 log holds PARENT_SECRET in the register calldata, live until the
+# registration is mined (M4.1 DR-04). Transaction hashes and blocks are recorded in docs/DEPLOYMENTS.md instead.
+contracts/broadcast/*/11155111/
 contracts/deployments/dry-run/
 contracts/deployments/local.json
 
@@ -33,6 +36,8 @@ desktop.ini
 .next/
 .next-fixture/
 .next-sdk/
+.next-sepolia/
+.next-sepolia-fork/
 next-env.d.ts
 console/test-results/
 console/playwright-report/
