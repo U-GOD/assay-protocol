@@ -22,12 +22,12 @@ export interface LoadedProtocol {
 }
 
 /**
- * Loads the adapter for `mode`. The SDK adapter registers here in F7; until then the `sdk` mode reports unavailable,
- * and the application says so instead of showing data.
+ * Loads the adapter for `mode`. The `sdk` mode reports unavailable (and the application says so instead of showing
+ * data) when the build has no deployment manifest or no RPC endpoint for the manifest's chain.
  *
  * The fixture branch also tests the build-time variable directly. Next inlines it, so in any build without
  * `NEXT_PUBLIC_ASSAY_DATA=fixture` the condition is constant false and the fixture adapter is not emitted at all
- * (checked by tests/e2e/foundation.spec.ts and `report:js`).
+ * (checked by tests/e2e/foundation.spec.ts and `report:js`). The SDK branch works the same way.
  */
 export async function loadProtocol(mode: DataMode, fixtureParam?: string | null): Promise<LoadedProtocol | null> {
   if (process.env.NEXT_PUBLIC_ASSAY_DATA === "fixture" && mode === "fixture") {
@@ -41,6 +41,11 @@ export async function loadProtocol(mode: DataMode, fixtureParam?: string | null)
         preparedAmounts: (poolId, zeroForOne, mode) => preparedAmounts(poolId as `0x${string}`, zeroForOne, mode),
       },
     };
+  }
+  if (process.env.NEXT_PUBLIC_ASSAY_DATA === "sdk" && mode === "sdk") {
+    const { createSdkProtocol } = await import("./sdk-adapter");
+    const protocol = createSdkProtocol();
+    return protocol ? { protocol } : null;
   }
   return null;
 }
