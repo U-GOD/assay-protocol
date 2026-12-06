@@ -11,19 +11,20 @@ Where Assay runs today, and what each environment can show.
 | Network | Status | What it shows |
 | --- | --- | --- |
 | Local Anvil, isolated (DevStack) | Available | Real Assay contracts, a fresh PoolManager, mock tokens and two fixture hooks. ENS names use local stand-ins. |
-| Local Anvil, Sepolia fork | Planned | Would add the real ENSv2 contracts. Needs a Sepolia RPC; deferred. |
-| Sepolia | Not deployed | The deployment procedure is prepared and reviewed, but nothing has been broadcast. |
+| Local Anvil, Sepolia fork | Rehearsal only | The full Sepolia sequence (protocol deployment, then a demo stack of two tokens and two `AssayDemoHook`s) runs on a local fork with the real ENSv2 contracts and the deployed PoolManager. Used to test the Sepolia console build; nothing is sent to Sepolia. |
+| Sepolia | Not deployed | The deployment and the demo stack are prepared and rehearsed on a fork, but nothing has been broadcast. |
 | Ethereum mainnet | Not planned in this version | |
 
 There are no public addresses. The [Addresses](/docs/reference/addresses) reference will list them once a deployment exists.
 
 ## What the application shows
 
-The application reads protocol data only through the SDK, which is in development. Its read-only screens (overview, hooks, hook detail, activity and reviews) exist, but until a network and the SDK are configured, each says "Protocol data is not available in this build" and shows nothing else. It never displays invented values as protocol data. Development builds can show labeled fixture data instead; see [Fixture scenarios](/docs/developers/local#fixture-scenarios).
+The application reads protocol data only through the SDK, from the deployment manifest the build was made with: `pnpm build:sdk` for local DevStack, `pnpm build:sepolia` for Sepolia once deployed. A build without a manifest says "Protocol data is not available in this build" on each screen and shows nothing else. It never displays invented values as protocol data. Development builds can show labeled fixture data instead; see [Fixture scenarios](/docs/developers/local#fixture-scenarios).
 
 ## Labels used in this documentation
 
 - **Local data**: values from a DevStack run on Anvil. Reproducible, but not from any public network.
+- **Sepolia fork rehearsal**: values from a local fork of Sepolia. Real external contracts, but nothing was sent to Sepolia.
 - **Example**: illustrative values, not measured.
 - **Planned**: a feature that does not exist yet.
 - **No live data**: there is no public deployment to read from.
