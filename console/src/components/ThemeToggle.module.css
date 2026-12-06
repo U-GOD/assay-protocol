@@ -1,2 +1,24 @@
-.label { display: inline-flex; }
-.select { font: 400 var(--text-small)/1 var(--font-body); color: var(--ink-2); background: transparent; border: 1px solid var(--control); border-radius: var(--radius); height: 32px; padding: 0 var(--s-2); cursor: pointer; }
+.label {
+  display: inline-flex;
+}
+
+.select {
+  font: 500 12.5px/1 var(--font-body);
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: var(--radius-sm);
+  height: 34px;
+  padding: 0 7px;
+  cursor: pointer;
+}
+
+.select:hover {
+  border-color: var(--ink-2);
+}
+
+@media (max-width: 479px) {
+  .select {
+    max-width: 122px;
+  }
+}
