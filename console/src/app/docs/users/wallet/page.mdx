@@ -10,7 +10,7 @@ The wallet code loads only when you choose to connect, or when this browser reme
 
 ## What you will need
 
-- A browser wallet on the network where Assay is deployed. No public deployment exists yet, and the swap screen accepts no public network until one is recorded.
+- A browser wallet on the network the console was built for: Sepolia (chain id 11155111) for a Sepolia build, local Anvil for a local one. No public deployment exists yet. The Sepolia build simulates through PublicNode, because previews need `eth_simulateV1`.
 - For local testing, a wallet connected to Anvil (`http://127.0.0.1:8545`, chain id 31337) with one of Anvil's default accounts, which DevStack funds with demo tokens. Never use those keys anywhere else.
 
 ## What the screen shows
