@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useReducer, useState } from "react";
 import { formatPips, HallmarkMark } from "@/components/HallmarkMark";
 import type { Address, HookSummary, NetworkInfo, PoolInfo, ProtocolError, SwapRequest, TxRequest } from "@/protocol/boundary";
@@ -32,6 +33,7 @@ const unsupportedWords: Record<NonNullable<PoolInfo["unsupportedReason"]>, strin
 export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Props) {
   const ids = useId();
   const state = useProtocolState();
+  const queryClient = useQueryClient();
   const protocol = state.status === "ready" ? state.protocol : null;
   const fixture = state.status === "ready" ? state.fixture : undefined;
 
@@ -119,9 +121,10 @@ export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Pr
     };
   };
 
-  async function simulate(r: SwapRequest) {
+  /** `already`: the phase is already simulating (after an approval, or a stale preview before signing). */
+  async function simulate(r: SwapRequest, already = false) {
     if (!protocol) return;
-    dispatch({ type: "simulate", request: r });
+    if (!already) dispatch({ type: "simulate", request: r });
     try {
       const preview = await protocol.previewSwap(r);
       const at = Date.now();
@@ -145,7 +148,7 @@ export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Pr
       const receipt = await wallet.waitForReceipt(hash);
       if (receipt.status !== "success") throw new Error("The approval transaction reverted.");
       dispatch({ type: "approved" });
-      await simulate(r);
+      await simulate(r, true);
     } catch (e) {
       dispatch({ type: "tx-error", error: protocol.decodeError(e) });
     }
@@ -153,13 +156,24 @@ export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Pr
 
   async function execute() {
     if (!protocol || phase.name !== "simulated" || !confirmed) return;
+    const { request: r, preview } = phase;
     dispatch({ type: "sign" });
     try {
-      const hash = await sendTx(protocol.buildSwap(phase.request));
+      // The prediction holds only for the state it was simulated on. If that state changed (a swap moved the pool,
+      // the hook's status or the allowance changed), nothing is sent and the swap is simulated again.
+      if (!(await protocol.isPreviewCurrent(r, preview))) {
+        dispatch({ type: "preview-stale" });
+        setConfirmed(false);
+        await simulate(r, true);
+        return;
+      }
+      const hash = await sendTx(protocol.buildSwap(r));
       dispatch({ type: "sent", hash });
       const receipt = await wallet.waitForReceipt(hash);
-      const outcome = protocol.decodeSwapReceipt({ logs: receipt.logs, status: receipt.status });
+      const outcome = await protocol.decodeSwapReceipt(receipt, r);
       dispatch({ type: "confirmed", outcome, block: receipt.blockNumber });
+      // The swap changed protocol state (pool price; after a violation, the hook's status and bond): reads again.
+      void queryClient.invalidateQueries();
     } catch (e) {
       dispatch({ type: "tx-error", error: protocol.decodeError(e) });
     }
@@ -419,7 +433,7 @@ export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Pr
         {phase.name === "simulation-failed" ? (
           <div className={`${app.notice}`} role="alert">
             <h3>The simulation could not be completed</h3>
-            <p>{phase.error.kind === "rpc" || phase.error.kind === "wallet" ? phase.error.message : errorWording(phase.error).title}. Nothing was sent. Your entries are kept.</p>
+            <p>{"message" in phase.error ? phase.error.message.replace(/\.$/, "") : errorWording(phase.error).title}. Nothing was sent. Your entries are kept.</p>
           </div>
         ) : null}
         {shown && shownRequest ? (
@@ -428,6 +442,12 @@ export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Pr
         {step === "stale" ? (
           <p className={`${app.notice} ${app.warn}`} role="alert">
             This simulation is more than a minute old. Simulate again before sending.
+          </p>
+        ) : null}
+        {(phase.name === "simulating" || phase.name === "simulated") && phase.changed ? (
+          <p className={`${app.notice} ${app.warn}`} role="alert">
+            The chain changed after the last simulation, so nothing was sent. The swap was simulated again on the current
+            state. Review the new prediction before sending.
           </p>
         ) : null}
       </section>
