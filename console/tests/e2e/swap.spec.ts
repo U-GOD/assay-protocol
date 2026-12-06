@@ -55,6 +55,22 @@ test.describe("guarded swap, fixture build", () => {
     expect(await axe(page)).toEqual([]);
   });
 
+  test("the application bar connects and disconnects the same wallet as the form", async ({ page }) => {
+    await installWallet(page);
+    await open(page);
+    const bar = page.getByRole("banner");
+    await bar.getByRole("button", { name: "Connect wallet" }).click();
+    await bar.getByRole("button", { name: "Test Wallet" }).click();
+    const short = new RegExp(`^${ACCOUNT.slice(0, 6)}…${ACCOUNT.slice(-4)}$`, "i");
+    await expect(bar.getByRole("button", { name: short })).toBeVisible();
+    await expect(main(page).getByRole("button", { name: "Disconnect" })).toBeVisible();
+    await bar.getByRole("button", { name: short }).click();
+    await bar.getByRole("button", { name: /^Disconnect/ }).click();
+    await expect(bar.getByRole("button", { name: "Connect wallet" })).toBeVisible();
+    // The wallet libraries stay loaded, so the form offers the discovered wallet directly.
+    await expect(main(page).getByRole("button", { name: "Connect Test Wallet" })).toBeVisible();
+  });
+
   test("no browser wallet found", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Connect a browser wallet" }).click();
