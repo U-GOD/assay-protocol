@@ -30,7 +30,8 @@ contract DeployConfigTest is Test {
         assertEq(c.deployer, deployer);
         assertEq(c.parentLabel, "assay");
         assertEq(c.parentDuration, 315_360_000);
-        assertEq(c.secret, bytes32(uint256(7)));
+        // DR-04: the printed configuration carries only a hash of the secret.
+        assertEq(c.secret, keccak256(abi.encode(bytes32(uint256(7)))));
         assertEq(c.reviewAdmin, admin);
         assertEq(c.minBond, 0.05 ether);
         assertEq(c.reviewers.length, 2);
