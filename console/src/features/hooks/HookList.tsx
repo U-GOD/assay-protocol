@@ -28,7 +28,7 @@ export function HookList() {
   if (state.status === "none") {
     return (
       <>
-        <PageHead title="Hooks">{intro}</PageHead>
+        <PageHead title="Hooks" label="Hook registry">{intro}</PageHead>
         <Unavailable />
       </>
     );
@@ -36,7 +36,7 @@ export function HookList() {
   if (hooks.isError) {
     return (
       <>
-        <PageHead title="Hooks">{intro}</PageHead>
+        <PageHead title="Hooks" label="Hook registry">{intro}</PageHead>
         <ReadError error={hooks.error} retry={() => void hooks.refetch()} />
       </>
     );
@@ -44,7 +44,7 @@ export function HookList() {
   if (!hooks.data) {
     return (
       <>
-        <PageHead title="Hooks">{intro}</PageHead>
+        <PageHead title="Hooks" label="Hook registry">{intro}</PageHead>
         <Loading label="Reading the registry." rows={6} />
       </>
     );
@@ -52,7 +52,7 @@ export function HookList() {
   if (hooks.data.length === 0) {
     return (
       <>
-        <PageHead title="Hooks">{intro}</PageHead>
+        <PageHead title="Hooks" label="Hook registry">{intro}</PageHead>
         <Empty title="No hooks registered yet">
           Hooks appear here after their operator calls <code>register</code> on this network. Operators can start with{" "}
           <Link href="/docs/operators/prepare">Prepare your hook</Link>.
@@ -83,7 +83,7 @@ export function HookList() {
 
   return (
     <>
-      <PageHead title="Hooks" meta={<ReadAt data={hooks.data[0]!} />}>
+      <PageHead title="Hooks" label="Hook registry" meta={<ReadAt data={hooks.data[0]!} />}>
         {intro}
       </PageHead>
 
