@@ -50,6 +50,7 @@ interface IETHRegistryDeploy {
     function getTokenId(uint256 anyId) external view returns (uint256);
     function ownerOf(uint256 tokenId) external view returns (address);
     function getExpiry(uint256 anyId) external view returns (uint64);
+    function isOnlyAssignee(uint256 anyId, uint256 roleBitmap, address account) external view returns (bool);
 }
 
 interface IMockUSDC {
@@ -97,6 +98,11 @@ library AssayDeployment {
     /// D-018 final caps.
     uint32 internal constant MAX_STEPS = 256;
     uint32 internal constant MAX_CROSSINGS = 64;
+    /// Phase 2 refuses to start with less than this left before `MAX_COMMITMENT_AGE` (DR-07): the broadcast lands
+    /// after the simulation, and `register` would revert with `CommitmentTooOld` after every creation had landed.
+    uint256 internal constant COMMITMENT_MARGIN = 1 hours;
+    /// `AssayResolver.PARENT_ROUTING_ROLES`: ROLE_SET_SUBREGISTRY, ROLE_SET_RESOLVER and their admin roles.
+    uint256 internal constant PARENT_ROUTING_ROLES = (1 << 20) | ((1 << 20) << 128) | (1 << 24) | ((1 << 24) << 128);
     /// ERC-1967 implementation slot.
     bytes32 internal constant IMPLEMENTATION_SLOT = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
 
@@ -218,7 +224,7 @@ library AssayDeployment {
         uint256 usableAt = uint256(at) + IETHRegistrarDeploy(ETH_REGISTRAR).MIN_COMMITMENT_AGE();
         uint256 expiredAt = uint256(at) + IETHRegistrarDeploy(ETH_REGISTRAR).MAX_COMMITMENT_AGE();
         if (block.timestamp < usableAt) revert CommitmentTooNew(usableAt);
-        if (block.timestamp >= expiredAt) revert CommitmentTooOld(expiredAt);
+        if (block.timestamp + COMMITMENT_MARGIN >= expiredAt) revert CommitmentTooOld(expiredAt);
     }
 
     /// @notice Deploys, wires, registers the parent name and grants reviewer roles. Every created address must equal
@@ -311,6 +317,11 @@ library AssayDeployment {
         uint256 labelId = uint256(keccak256(bytes(c.parentLabel)));
         uint256 tokenId = IETHRegistryDeploy(ETH_REGISTRY).getTokenId(labelId);
         _check(IETHRegistryDeploy(ETH_REGISTRY).ownerOf(tokenId) == p.registry, "parent owner");
+        // AssayResolver answers canonically only while the registry is the sole holder of these roles (DR-05).
+        _check(
+            IETHRegistryDeploy(ETH_REGISTRY).isOnlyAssignee(tokenId, PARENT_ROUTING_ROLES, p.registry),
+            "registry is not the sole holder of the parent routing roles"
+        );
         bytes memory parentName = abi.encodePacked(uint8(bytes(c.parentLabel).length), c.parentLabel, uint8(3), "eth", uint8(0));
         _check(
             keccak256(IUniversalHelperDeploy(UNIVERSAL_HELPER).findCanonicalName(p.registry)) == keccak256(parentName),
@@ -376,7 +387,7 @@ contract Deploy is Script {
     /// @notice Validates the environment and every external dependency without signing or writing anything.
     ///         Returns the addresses a commit sent now would plan, and the registration price in MockUSDC units.
     function preflight() external view returns (AssayDeployment.Plan memory p, uint256 price) {
-        AssayDeployment.Config memory c = config();
+        AssayDeployment.Config memory c = _config();
         AssayDeployment.preflight(c);
         p = AssayDeployment.plan(vm, c, vm.getNonce(c.deployer) + 1);
         (uint256 base, uint256 premium) = IETHRegistrarDeploy(AssayDeployment.ETH_REGISTRAR).getRegisterPrice(
@@ -386,15 +397,15 @@ contract Deploy is Script {
     }
 
     function commit() external returns (AssayDeployment.Plan memory) {
-        return commitWith(config(), _file());
+        return commitWith(_config(), _file());
     }
 
     function deployAndRegister() external returns (AssayDeployment.Result memory) {
-        return deployAndRegisterWith(config(), _file());
+        return deployAndRegisterWith(_config(), _file());
     }
 
     function check() external view returns (uint64) {
-        return checkWith(config(), _file());
+        return checkWith(_config(), _file());
     }
 
     /// @notice Phase 1 with an explicit configuration and manifest path (also used by the fork tests).
@@ -406,7 +417,7 @@ contract Deploy is Script {
         vm.startBroadcast(c.deployer);
         p = AssayDeployment.commit(vm, c);
         vm.stopBroadcast();
-        _write(c, p, AssayDeployment.Result(0, 0), "committed", file);
+        _write(c, p, AssayDeployment.Result(0, 0), "committed", 0, file);
     }
 
     /// @notice Phase 2; the plan is read back from the manifest written by phase 1.
@@ -416,18 +427,28 @@ contract Deploy is Script {
     {
         AssayDeployment.Plan memory p = _read(file);
         AssayDeployment.checkReady(vm, c, p); // read-only, before anything is signed
+        // Clients read events from this block (the SDK requires it). It is the block the simulation ran against, so
+        // every phase-2 transaction lands after it: a safe lower bound for the first creation.
+        uint256 deploymentBlock = block.number;
         vm.startBroadcast(c.deployer);
         r = AssayDeployment.deployAndRegister(vm, c, p);
         vm.stopBroadcast();
-        _write(c, p, r, "registered", file);
+        _write(c, p, r, "registered", deploymentBlock, file);
     }
 
     function checkWith(AssayDeployment.Config memory c, string memory file) public view returns (uint64) {
         return AssayDeployment.verify(vm, c, _read(file));
     }
 
+    /// @notice The configuration from the environment, for checking it: `secret` is replaced by
+    ///         `keccak256(secret)`, so the printed return value never shows `PARENT_SECRET` (DR-04).
+    function config() external view returns (AssayDeployment.Config memory c) {
+        c = _config();
+        c.secret = keccak256(abi.encode(c.secret));
+    }
+
     /// @notice The configuration from the environment (see the contract notice).
-    function config() public view returns (AssayDeployment.Config memory c) {
+    function _config() internal view returns (AssayDeployment.Config memory c) {
         c.deployer = vm.envAddress("DEPLOYER");
         c.parentLabel = vm.envString("PARENT_LABEL");
         uint256 duration = vm.envUint("PARENT_DURATION");
@@ -461,6 +482,7 @@ contract Deploy is Script {
         AssayDeployment.Plan memory p,
         AssayDeployment.Result memory r,
         string memory stage,
+        uint256 deploymentBlock,
         string memory file
     ) internal {
         string memory k = "contracts";
@@ -482,6 +504,7 @@ contract Deploy is Script {
         vm.serializeBytes32(m, "commitment", p.commitment);
         vm.serializeUint(m, "parentTokenId", r.parentTokenId);
         vm.serializeUint(m, "parentExpiry", r.parentExpiry);
+        if (deploymentBlock != 0) vm.serializeUint(m, "deploymentBlock", deploymentBlock);
         vm.serializeAddress(m, "poolManager", AssayDeployment.POOL_MANAGER);
         vm.serializeAddress(m, "rootRegistry", AssayDeployment.ROOT_REGISTRY);
         vm.serializeAddress(m, "ethRegistry", AssayDeployment.ETH_REGISTRY);
