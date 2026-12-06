@@ -7,16 +7,19 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 3100",
-    "build": "next build",
-    "build:fixture": "NEXT_PUBLIC_ASSAY_DATA=fixture ASSAY_DIST_DIR=.next-fixture next build",
+    "build": "pnpm --filter @assay/sdk build && next build",
+    "build:fixture": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=fixture ASSAY_DIST_DIR=.next-fixture next build",
+    "build:sdk": "pnpm --filter @assay/sdk build && NEXT_PUBLIC_ASSAY_DATA=sdk ASSAY_DIST_DIR=.next-sdk next build",
     "start": "next start --port 3100",
     "start:fixture": "ASSAY_DIST_DIR=.next-fixture next start --port 3101",
+    "start:sdk": "ASSAY_DIST_DIR=.next-sdk next start --port 3102",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
     "report:js": "node scripts/js-report.mjs"
   },
   "dependencies": {
+    "@assay/sdk": "workspace:*",
     "@mdx-js/loader": "3.1.1",
     "@mdx-js/react": "3.1.1",
     "@next/mdx": "16.4.6",
