@@ -31,6 +31,7 @@ const preview = (predicted: SwapOutcome, needsApproval = false): SwapPreview => 
   blockNumber: 1n,
   predicted,
   baselineAvailable: true,
+  stateHash: `0x${"00".repeat(32)}`,
   ...(needsApproval ? { needsApproval: { token: data.tokens.FXA.address, amount: E } } : {}),
 });
 const executed: SwapOutcome = { kind: "executed", amountIn: 1n, amountOut: 98n, inputRefund: 0n, measurement: m };
@@ -48,6 +49,17 @@ describe("swap state machine", () => {
       { type: "confirmed", outcome: executed, block: 7n },
     ]);
     expect(p).toMatchObject({ name: "done", hash: "0x01", block: 7n });
+  });
+  it("simulates again, sending nothing, when the state changed after the preview", () => {
+    let p = run([{ type: "simulate", request: r }, { type: "simulated", preview: preview(executed), at: 0 }, { type: "sign" }, { type: "preview-stale" }]);
+    expect(p).toEqual({ name: "simulating", request: r, changed: true });
+    p = reduce(p, { type: "simulated", preview: preview(executed), at: 1 });
+    expect(p).toMatchObject({ name: "simulated", changed: true });
+    expect(stepOf(p, 1)).toBe("ready");
+    expect(reduce(p, { type: "edit" })).toEqual({ name: "editing" });
+    // Only a swap about to be signed can be found stale.
+    const simulated = run([{ type: "simulate", request: r }, { type: "simulated", preview: preview(executed), at: 0 }]);
+    expect(reduce(simulated, { type: "preview-stale" })).toBe(simulated);
   });
   it("routes through approval and simulates again after it is included", () => {
     let p = run([{ type: "simulate", request: r }, { type: "simulated", preview: preview(executed, true), at: 0 }]);
@@ -135,6 +147,10 @@ describe("outcome wording (DESIGN_SYSTEM.md section 4)", () => {
       { kind: "wallet", message: "Rejected." },
       { kind: "rpc", message: "Timeout.", retryable: true },
       { kind: "unknown" },
+      { kind: "deployment", reason: "missing-code", message: "No code at the router." },
+      { kind: "token", reason: "insufficient-balance" },
+      { kind: "token", reason: "transfer-failed" },
+      { kind: "invalid-request", message: "Unknown pool." },
     ];
     for (const e of errors) {
       const w = errorWording(e);
@@ -251,11 +267,19 @@ describe("fixture adapter, swap methods", () => {
   it("fails the simulation for amounts without a prepared result, instead of inventing one", async () => {
     await expect(createFixtureProtocol("default").previewSwap(req({ amount: 7n * E }))).rejects.toMatchObject({ kind: "rpc" });
   });
-  it("decodes the swap it last built, and a reverted receipt as a failure", () => {
+  it("decodes the swap it last built, and a reverted receipt as a failure", async () => {
     const p = createFixtureProtocol("default");
     expect(p.buildSwap(req())).toEqual({ to: data.network.contracts.router, data: "0x", value: 0n });
-    expect(p.decodeSwapReceipt({ logs: [], status: "success" }).kind).toBe("executed");
-    expect(p.decodeSwapReceipt({ logs: [], status: "reverted" }).kind).toBe("failed");
+    expect((await p.decodeSwapReceipt({ logs: [], status: "success", blockNumber: 1n }, req())).kind).toBe("executed");
+    expect((await p.decodeSwapReceipt({ logs: [], status: "reverted", blockNumber: 1n }, req())).kind).toBe("failed");
+  });
+  it("marks a preview stale once the fixture allowance changes", async () => {
+    const p = createFixtureProtocol("default");
+    const r = req();
+    const before = await p.previewSwap(r);
+    expect(await p.isPreviewCurrent(r, before)).toBe(true);
+    p.buildApproval(before.needsApproval!.token, before.needsApproval!.amount);
+    expect(await p.isPreviewCurrent(r, before)).toBe(false);
   });
   it("recognizes a wallet rejection anywhere in the cause chain", () => {
     const p = createFixtureProtocol("default");
