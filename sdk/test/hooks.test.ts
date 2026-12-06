@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveHallmark, replayHallmark, statusOf } from "../src/hooks.js";
+import { dnsEncode, effectiveHallmark, replayHallmark, statusOf } from "../src/hooks.js";
 import { permissionsOf } from "../src/index.js";
 
 const hm = (version: number, bps: number) => ({ version, maxLpFeePips: 3000, maxExtraBps0to1: bps, maxExtraBps1to0: bps });
@@ -40,5 +40,16 @@ describe("hallmark in force", () => {
   it("a tightening clears a pending loosening", () => {
     const s = replayHallmark({ active: hm(1, 30), pending: hm(2, 50), eta: 500n }, [{ type: "activated", hallmark: hm(3, 10) }], 10n);
     expect(s).toEqual({ active: hm(3, 10), pending: none, eta: 0n });
+  });
+});
+
+describe("dnsEncode", () => {
+  it("encodes a hook name in DNS wire format", () => {
+    // 6 "steady" 5 "assay" 3 "eth" 0
+    expect(dnsEncode("steady.assay.eth")).toBe("0x067374656164790561737361790365746800");
+  });
+  it("refuses labels outside [a-z0-9-] and empty labels", () => {
+    expect(() => dnsEncode("Steady.assay.eth")).toThrow(RangeError);
+    expect(() => dnsEncode("steady..eth")).toThrow(RangeError);
   });
 });
