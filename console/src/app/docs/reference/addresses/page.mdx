@@ -2,11 +2,32 @@ export const metadata = { title: "Addresses" };
 
 # Addresses
 
-<Source kind="none" />
+<Source kind="sepolia" />
 
 ## Public networks
 
-None. Assay has not been deployed on any public network. Addresses will be listed here, with their deployment transactions, once a deployment exists. Do not trust addresses for Assay from any other source.
+### Sepolia (chain 11155111)
+
+Deployed 2026-12-06. Deployment transactions and runtime code hashes are in `docs/DEPLOYMENTS.md` in the repository. Do not trust addresses for Assay from any other source. Nothing is deployed on Ethereum mainnet.
+
+| Contract | Address |
+| --- | --- |
+| AssayRouter | `0xe1E3e0db4A969a2695784c8b2E824c4b7386DC2C` |
+| AssayRegistry | `0x1A0179eBDD7e09A0CF53E65e5BB8f59227f5b48F` |
+| BondVault | `0x7710509f33D310C132bAC4bD5A666dB27AFfD9B0` |
+| AssayResolver | `0x36F4E39AaB1Af3111D1A79aB8f153e8A34B9d966` |
+| Review resolver | `0x16caA404d96D2388A33E062b31f85cd5EAE32CDb` |
+
+Parent name `assay.eth`. Events are read from the deployment block, 12,281,192.
+
+Demo stack (test tokens and hooks for demonstration only):
+
+| Item | Address |
+| --- | --- |
+| DEMA | `0xB44E2D11FEcAF05937F62f6ff9de51F732DeA94e` |
+| DEMB | `0xDA199B7e967761a3a1E134FB905E021e42bb6a01` |
+| `steady.assay.eth` | `0xC81BBDac9Ca92be418fbEC4E0dE2EF382944c044` |
+| `bait.assay.eth` | `0xB7b9Ad5AbAAda7eE54DEBbd77951E2971ec78044` |
 
 ## Local Anvil (DevStack)
 
