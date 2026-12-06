@@ -1,6 +1,6 @@
 .source { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); margin: var(--s-4) 0 0; padding: var(--s-2) var(--s-3); border: 1px solid var(--rule-strong); border-radius: var(--radius); font-size: var(--text-small); color: var(--ink-2); max-width: 68ch; }
 .label { font-weight: 600; font-size: var(--text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
 .local .label { color: var(--accent); }
-.example .label, .none .label { color: var(--slate); }
+.example .label, .sepolia .label { color: var(--slate); }
 .planned .label { color: var(--warn); }
 .planned { border-style: dashed; }
