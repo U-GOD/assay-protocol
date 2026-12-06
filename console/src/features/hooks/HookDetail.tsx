@@ -32,7 +32,7 @@ export function HookDetail({ address }: { address: string }) {
     return (
       <>
         <Back />
-        <PageHead title="Hook" />
+        <PageHead title="Hook" label="Hook dossier" />
         <Unavailable />
       </>
     );
@@ -41,7 +41,7 @@ export function HookDetail({ address }: { address: string }) {
     return (
       <>
         <Back />
-        <PageHead title="Not a hook address" />
+        <PageHead title="Not a hook address" label="Hook dossier" />
         <Empty title="This is not an address">
           A hook page address ends in a 20-byte hex address, for example /app/hooks/0x… with 40 hex digits. Find hooks
           in the <Link href="/app/hooks">list of hooks</Link>.
@@ -65,7 +65,7 @@ function Detail({ address }: { address: Address }) {
     return (
       <>
         <Back />
-        <PageHead title="Hook" />
+        <PageHead title="Hook" label="Hook dossier" />
         <ReadError error={failed.error} retry={() => void failed.refetch()} />
       </>
     );
@@ -74,7 +74,7 @@ function Detail({ address }: { address: Address }) {
     return (
       <>
         <Back />
-        <PageHead title="Hook" />
+        <PageHead title="Hook" label="Hook dossier" />
         <Loading label="Reading the registry and the bond vault." rows={6} />
       </>
     );
@@ -83,7 +83,7 @@ function Detail({ address }: { address: Address }) {
     return (
       <>
         <Back />
-        <PageHead title="No hook registered at this address" />
+        <PageHead title="No hook registered at this address" label="Hook dossier" />
         <Empty title="Not registered with Assay">
           <AddressText value={address} full /> has no record in the registry on this network. A contract can still be a
           Uniswap v4 hook without being registered; the router refuses unregistered hooks.
@@ -100,6 +100,7 @@ function Detail({ address }: { address: Address }) {
     <>
       <Back />
       <PageHead
+        label="Hook dossier"
         title={h.name ?? h.label}
         meta={
           <>
