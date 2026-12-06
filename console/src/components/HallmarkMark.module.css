@@ -1,5 +1,46 @@
-.mark { display: inline-flex; flex-wrap: wrap; align-items: stretch; border: 1.5px solid var(--ink); border-radius: var(--radius-mark); font: 500 13px/1 var(--font-mono); color: var(--ink); background: var(--surface); max-width: 100%; }
-.mark > span { padding: 7px 10px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.mark > span + span { border-left: 1px solid var(--rule-strong); }
-.k { color: var(--slate); font-family: var(--font-body); font-weight: 400; }
-.pending { border-color: var(--warn); border-style: dashed; }
+.mark {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-mark);
+  font: 500 12px/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--surface);
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.mark > span {
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.mark > span + span {
+  border-left: 1px solid var(--rule);
+}
+
+.mark > span:first-child {
+  color: var(--accent);
+  background: var(--accent-weak);
+}
+
+.k {
+  color: var(--slate);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 11.5px;
+}
+
+.pending {
+  border-color: var(--warn);
+  border-style: dashed;
+}
+
+.pending > span:first-child {
+  color: var(--warn);
+  background: var(--warn-weak);
+}
