@@ -16,21 +16,26 @@ export function AppBar({ networkLabel }: { networkLabel: string }) {
   const path = usePathname();
   return (
     <header className={styles.bar}>
-      <Wordmark href="/app" />
-      <nav aria-label="Application" className={styles.nav}>
-        <ul>
-          {appNav.map((item) => (
-            <li key={item.href}>
-              <Link href={item.href} aria-current={current(path, item.href) ? "page" : undefined}>
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className={styles.meta}>
-        <span className={styles.network}>{networkLabel}</span>
-        <ThemeToggle />
+      <div className={styles.shell}>
+        <Wordmark href="/app" />
+        <nav aria-label="Application" className={styles.nav}>
+          <ul>
+            {appNav.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} aria-current={current(path, item.href) ? "page" : undefined}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className={styles.meta}>
+          <span className={styles.network} title={networkLabel}>
+            <span className={styles.dot} aria-hidden="true" />
+            {networkLabel}
+          </span>
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );
