@@ -1,42 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { type ComponentType, useCallback, useEffect, useState } from "react";
 import { rpcUrlFor } from "@/config/networks";
 import { useProtocolState, useRead } from "../data";
 import { Empty, Loading, PageHead, ReadError, Unavailable } from "../ui";
 import { SwapForm } from "./SwapForm";
-import { idleWallet, rememberedConnection, type Wallet } from "./wallet";
+import { useWallet } from "../wallet-context";
 import styles from "./swap.module.css";
-
-interface BridgeProps {
-  chainId: number;
-  name: string;
-  rpcUrl: string;
-  onChange: (w: Wallet) => void;
-}
 
 const intro = "A single-hop swap through AssayRouter, measured against the hook's hallmark before it settles.";
 
 /** Gates the swap screen on data, a configured RPC endpoint and a local chain, then mounts the wallet layer. */
 export function Swap() {
   const state = useProtocolState();
-  const [Bridge, setBridge] = useState<ComponentType<BridgeProps> | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const load = useCallback(() => {
-    setLoading(true);
-    setLoadFailed(false);
-    import("./WalletBridge")
-      .then((m) => setBridge(() => m.default))
-      .catch(() => setLoadFailed(true))
-      .finally(() => setLoading(false));
-  }, []);
-  const [wallet, setWallet] = useState<Wallet | null>(null);
-  // A connection remembered by this browser is restored at once; otherwise the wallet libraries wait for a click.
-  useEffect(() => {
-    if (rememberedConnection()) load();
-  }, [load]);
+  // The wallet is the application's (WalletProvider), shared with the application bar.
+  const { wallet, loadFailed } = useWallet();
   const network = useRead(["network"], (p) => p.getNetwork());
   const hooks = useRead(["hooks"], (p) => p.listHooks());
   const pools = useRead(["pools", "all"], (p) => p.listPools());
@@ -92,12 +70,20 @@ export function Swap() {
     );
   }
 
+  if (!wallet) {
+    return (
+      <>
+        <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
+        <Loading label="Reading the deployment, hooks and pools." rows={5} />
+      </>
+    );
+  }
+
   return (
     <>
-      {Bridge ? <Bridge chainId={n.chainId} name={n.name} rpcUrl={rpcUrl} onChange={setWallet} /> : null}
       <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
       <div className={styles.layout}>
-        <SwapForm network={n} hooks={hooks.data} pools={pools.data} wallet={wallet ?? idleWallet(load, loading || (Bridge !== null && !wallet))} walletLoadFailed={loadFailed} />
+        <SwapForm network={n} hooks={hooks.data} pools={pools.data} wallet={wallet} walletLoadFailed={loadFailed} />
         <aside className={styles.scope} aria-labelledby="scope">
           <p className={styles.scopeKicker}>Execution scope</p>
           <h2 id="scope">What is checked</h2>
