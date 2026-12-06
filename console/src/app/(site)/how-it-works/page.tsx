@@ -116,7 +116,8 @@ export default function HowItWorksPage() {
           <p>Only one of them is a violation.</p>
         </div>
         <div className={site.body}>
-          <table className={site.table}>
+          <div className={site.tableScroll} role="group" aria-label="Table, scrolls horizontally on narrow screens" tabIndex={0}>
+<table className={site.table}>
             <thead>
               <tr>
                 <th scope="col">Outcome</th>
@@ -142,6 +143,7 @@ export default function HowItWorksPage() {
               </tr>
             </tbody>
           </table>
+</div>
         </div>
       </section>
 

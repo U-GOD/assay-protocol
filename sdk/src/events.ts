@@ -20,6 +20,20 @@ export class ScanError extends Error {
   }
 }
 
+const HEAD_LAG_ATTEMPTS = 4;
+const HEAD_LAG_DELAY_MS = 1_500;
+
+/** True when an RPC rejected a log range only because the serving node has not reached its last block yet. */
+export function isHeadLag(e: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let x: unknown = e; x && typeof x === "object" && !seen.has(x); x = (x as { cause?: unknown }).cause) {
+    seen.add(x);
+    const m = String((x as { details?: unknown }).details ?? "") + " " + String((x as { message?: unknown }).message ?? "");
+    if (/beyond current head|after last accepted block|block range .*(head|latest)|not processed yet|header not found/i.test(m)) return true;
+  }
+  return false;
+}
+
 /** Incremental log reader for a fixed set of addresses (and optionally one event topic). */
 export class LogScanner {
   private logs: Log[] = [];
@@ -58,21 +72,26 @@ export class LogScanner {
   private async scan(to: bigint) {
     for (let from = this.scannedTo + 1n; from <= to; from += this.chunkSize) {
       const end = from + this.chunkSize - 1n < to ? from + this.chunkSize - 1n : to;
-      let chunk: Log[];
-      try {
-        chunk = (await this.client.request({
-          method: "eth_getLogs",
-          params: [
-            {
-              address: [...this.addresses],
-              fromBlock: `0x${from.toString(16)}`,
-              toBlock: `0x${end.toString(16)}`,
-              ...(this.topic0 ? { topics: [this.topic0] } : {}),
-            },
-          ],
-        })) as unknown as Log[];
-      } catch (e) {
-        throw new ScanError(from, to, e);
+      let chunk: Log[] | undefined;
+      for (let attempt = 1; chunk === undefined; attempt++) {
+        try {
+          chunk = (await this.client.request({
+            method: "eth_getLogs",
+            params: [
+              {
+                address: [...this.addresses],
+                fromBlock: `0x${from.toString(16)}`,
+                toBlock: `0x${end.toString(16)}`,
+                ...(this.topic0 ? { topics: [this.topic0] } : {}),
+              },
+            ],
+          })) as unknown as Log[];
+        } catch (e) {
+          // A load-balanced RPC can report a head from one node and serve eth_getLogs from another that is a block
+          // or two behind. That node rejects the range as past its head; wait for it to catch up and ask again.
+          if (attempt >= HEAD_LAG_ATTEMPTS || !isHeadLag(e)) throw new ScanError(from, to, e);
+          await new Promise((r) => setTimeout(r, HEAD_LAG_DELAY_MS));
+        }
       }
       for (const raw of chunk) {
         const l = raw as unknown as Record<string, unknown>;

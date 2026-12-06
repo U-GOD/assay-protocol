@@ -19,7 +19,7 @@ export function Reviews() {
   if (state.status === "none") {
     return (
       <>
-        <PageHead title="Reviews">{intro}</PageHead>
+        <PageHead title="Reviews" label="Reviewer attestations">{intro}</PageHead>
         <Unavailable />
       </>
     );
@@ -28,7 +28,7 @@ export function Reviews() {
   if (failed) {
     return (
       <>
-        <PageHead title="Reviews">{intro}</PageHead>
+        <PageHead title="Reviews" label="Reviewer attestations">{intro}</PageHead>
         <ReadError error={failed.error} retry={() => void failed.refetch()} />
       </>
     );
@@ -36,7 +36,7 @@ export function Reviews() {
   if (!network.data || (network.data.contracts.reviewResolver && !all.data)) {
     return (
       <>
-        <PageHead title="Reviews">{intro}</PageHead>
+        <PageHead title="Reviews" label="Reviewer attestations">{intro}</PageHead>
         <Loading label="Reading reviews for every registered hook." rows={4} />
       </>
     );
@@ -45,7 +45,7 @@ export function Reviews() {
   const n = network.data;
   return (
     <>
-      <PageHead title="Reviews" meta={<ReadAt data={n} />}>
+      <PageHead title="Reviews" label="Reviewer attestations" meta={<ReadAt data={n} />}>
         {intro}
       </PageHead>
       {!n.contracts.reviewResolver ? (
@@ -60,33 +60,19 @@ export function Reviews() {
         </Empty>
       ) : (
         <>
-          <table className={`${styles.table} ${styles.stack} ${styles.spaced}`}>
-            <caption className="visually-hidden">Published reviews</caption>
-            <thead>
-              <tr>
-                <th scope="col">Hook</th>
-                <th scope="col">Reviewer</th>
-                <th scope="col">Review</th>
-              </tr>
-            </thead>
-            <tbody>
-              {all.data.map(({ review, hook }) => (
-                <tr key={`${hook.hook}-${review.reviewerId}`}>
-                  <th scope="row" data-label="Hook">
-                    <Link href={`/app/hooks/${hook.hook}`} className={styles.nowrap}>
-                      {hook.name ?? hook.label}
-                    </Link>
-                  </th>
-                  <td data-label="Reviewer">
-                    <code className={styles.hash}>{review.reviewerId}</code>
-                  </td>
-                  <td data-label="Review" className={styles.reviewText}>
-                    {review.text}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className={styles.reviewLedger}>
+            {all.data.map(({ review, hook }) => (
+              <li key={`${hook.hook}-${review.reviewerId}`} className={styles.reviewItem}>
+                <div className={styles.reviewMeta}>
+                  <Link href={`/app/hooks/${hook.hook}`} className={styles.reviewHook}>
+                    {hook.name ?? hook.label}
+                  </Link>
+                  <code className={styles.reviewReviewer}>{review.reviewerId}</code>
+                </div>
+                <p className={styles.reviewBody}>{review.text}</p>
+              </li>
+            ))}
+          </ul>
           <p className={styles.note}>
             A review is one reviewer&apos;s statement, not a certification. It is attached to the hook&apos;s name, not
             its code: compare any code hash it mentions with the hook&apos;s page. No protocol logic reads reviews.

@@ -2,7 +2,7 @@ export const metadata = { title: "SDK" };
 
 # SDK
 
-The TypeScript SDK is in the repository at `sdk/` (package `@assay/sdk`, viem). It is not published to a package registry. It is tested against the repository's contracts on a local Anvil chain; no public deployment exists yet.
+The TypeScript SDK is in the repository at `sdk/` (package `@assay/sdk`, viem). It is not published to a package registry. It is tested against the repository's contracts on a local Anvil chain, and reads the Sepolia deployment through `contracts/deployments/sepolia.json`.
 
 It checks a deployment against the chain, reads hooks, hallmarks, bonds, pools and events, simulates guarded swaps, builds unsigned transactions, and decodes outcomes and errors. It holds no keys and sends nothing: your wallet signs and sends the requests it builds.
 

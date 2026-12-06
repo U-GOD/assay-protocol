@@ -39,7 +39,8 @@ export default function SecurityPage() {
           <p>Swaps outside the supported column are not guarded.</p>
         </div>
         <div className={site.body}>
-          <table className={site.table}>
+          <div className={site.tableScroll} role="group" aria-label="Table, scrolls horizontally on narrow screens" tabIndex={0}>
+<table className={site.table}>
             <thead>
               <tr>
                 <th scope="col">Supported</th>
@@ -55,6 +56,7 @@ export default function SecurityPage() {
               ))}
             </tbody>
           </table>
+</div>
         </div>
       </section>
 
@@ -104,7 +106,8 @@ export default function SecurityPage() {
           </p>
         </div>
         <div className={site.body}>
-          <table className={site.table}>
+          <div className={site.tableScroll} role="group" aria-label="Table, scrolls horizontally on narrow screens" tabIndex={0}>
+<table className={site.table}>
             <caption>
               Published in the repository&apos;s{" "}
               <a href="https://github.com/U-GOD/assay-protocol/tree/main/docs/reviews">review folder</a>.
@@ -124,6 +127,7 @@ export default function SecurityPage() {
               ))}
             </tbody>
           </table>
+</div>
         </div>
       </section>
 

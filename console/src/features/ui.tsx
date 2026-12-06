@@ -8,9 +8,20 @@ import { describeReadError } from "./errors";
 import styles from "./app.module.css";
 
 /** Page title, one sentence of purpose, and an optional line under it (usually the read-at line). */
-export function PageHead({ title, children, meta }: { title: string; children?: React.ReactNode; meta?: React.ReactNode }) {
+export function PageHead({
+  title,
+  children,
+  meta,
+  label = "Protocol console",
+}: {
+  title: string;
+  children?: React.ReactNode;
+  meta?: React.ReactNode;
+  label?: string;
+}) {
   return (
     <header className={styles.head}>
+      <p className={styles.kicker}>{label}</p>
       <h1 className={styles.title}>{title}</h1>
       {children ? <p className={styles.lede}>{children}</p> : null}
       {meta}
@@ -37,7 +48,7 @@ export function Unavailable() {
         connection and no network configured, so it shows no protocol data rather than invented values.
       </p>
       <p>
-        Assay is not deployed on a public network yet. To see the contracts working, run the{" "}
+        Assay is deployed on Sepolia, a test network; build the application for Sepolia to read it, or run the{" "}
         <Link href="/docs/developers/devstack">local stack</Link>, and read{" "}
         <Link href="/docs/networks">Networks and status</Link>.
       </p>
@@ -60,6 +71,16 @@ export function Loading({ label, rows = 4 }: { label: string; rows?: number }) {
 }
 
 export function ReadError({ error, retry }: { error: unknown; retry: () => void }) {
+  const e = error as { kind?: string; reason?: string; message?: string } | null;
+  if (e?.kind === "deployment" && e.reason === "not-configured") {
+    // Not a failed read: the SDK states that this data is not available for the deployment, so retrying cannot help.
+    return (
+      <div className={styles.state} role="status">
+        <h2>Not available yet</h2>
+        <p>{e.message}</p>
+      </div>
+    );
+  }
   return (
     <div className={`${styles.state} ${styles.error}`} role="alert">
       <h2>Could not read protocol data</h2>

@@ -1,3 +1,23 @@
-.wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 24px; /* WCAG 2.5.8 target size */ color: var(--ink); text-decoration: none; font: 700 20px/1 var(--font-display); letter-spacing: -0.01em; }
-.wordmark:hover { color: var(--ink); }
-.wordmark svg { flex: none; }
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px; /* WCAG 2.5.8 target size */
+  color: var(--ink);
+  text-decoration: none;
+  font: 700 22px/1 var(--font-display);
+  letter-spacing: -0.045em;
+  transition: color var(--dur-state) var(--ease);
+}
+
+.wordmark:hover {
+  color: var(--ink);
+}
+
+.wordmark svg {
+  flex: none;
+}
+
+.text {
+  transform: translateY(-0.5px);
+}

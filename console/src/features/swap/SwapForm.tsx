@@ -308,7 +308,7 @@ export function SwapForm({ network, hooks, pools, wallet, walletLoadFailed }: Pr
               <option value="exact-output">Amount you receive (exact output)</option>
             </select>
           </div>
-          <div className={styles.field}>
+          <div className={`${styles.field} ${styles.amountField}`}>
             <label htmlFor={`${ids}-amount`}>
               {mode === "exact-input" ? "You pay" : "You receive"}, {specified.symbol}
             </label>

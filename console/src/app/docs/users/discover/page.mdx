@@ -4,7 +4,7 @@ export const metadata = { title: "Discover hooks" };
 
 <Source kind="sepolia" />
 
-How the application lists hooks, and what you can do without it. The hooks screen (`/app/hooks`) has filters for status, guardability and queued loosenings, and sorting by name, strikes or bond. In a build configured with a deployment it reads every hook from the chain through the SDK; no public deployment exists yet, so today that is a local DevStack chain. A build without a deployment says that no protocol data is available.
+How the application lists hooks, and what you can do without it. The hooks screen (`/app/hooks`) has filters for status, guardability and queued loosenings, and sorting by name, strikes or bond. In a build configured with a deployment it reads every hook from the chain through the SDK; the Sepolia build reads the public deployment, and the local build reads a DevStack chain. A build without a deployment says that no protocol data is available.
 
 ## Where hooks come from
 

@@ -1,5 +1,34 @@
-.toc { font-size: var(--text-caption); position: sticky; top: calc(var(--header-h) + var(--s-5)); }
-.heading { font-weight: 600; color: var(--ink); margin-bottom: var(--s-2); }
-.toc ul { list-style: none; margin: 0; padding: 0; }
-.toc a { display: block; padding: var(--s-1) 0; color: var(--slate); text-decoration: none; }
-.toc a:hover { color: var(--ink); }
+.toc {
+  font-size: var(--text-caption);
+  position: sticky;
+  top: calc(var(--header-h) + var(--s-5));
+}
+
+.heading {
+  font: 500 10.5px/1.2 var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--slate);
+  margin-bottom: var(--s-3);
+}
+
+.toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--rule);
+}
+
+.toc a {
+  display: block;
+  padding: 5px 0 5px var(--s-3);
+  color: var(--slate);
+  text-decoration: none;
+  margin-left: -1px;
+  border-left: 1px solid transparent;
+}
+
+.toc a:hover {
+  color: var(--ink);
+  border-left-color: var(--accent);
+}

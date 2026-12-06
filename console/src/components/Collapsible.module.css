@@ -1,10 +1,58 @@
-.root { min-width: 0; }
-.toggle { display: none; font: 500 var(--text-small)/1 var(--font-body); color: var(--ink); background: transparent; border: 1px solid var(--control); border-radius: var(--radius); min-height: 36px; padding: 0 var(--s-3); cursor: pointer; }
-.toggle::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: var(--s-2); border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-state) var(--ease); }
-.toggle[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }
+.root {
+  min-width: 0;
+}
+
+.toggle {
+  display: none;
+  font: 600 var(--text-small)/1 var(--font-body);
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  min-height: 38px;
+  padding: 0 13px;
+}
+
+.toggle::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 9px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--dur-state) var(--ease);
+}
+
+.toggle[aria-expanded="true"]::after {
+  transform: translateY(1px) rotate(225deg);
+}
+
 @media (max-width: 959px) {
-  .toggle { display: inline-flex; align-items: center; }
-  .panel[data-open="false"] { display: none; }
-  .overlay .panel { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--rule); box-shadow: var(--shadow-float); padding: var(--s-3) var(--gutter) var(--s-5); }
-  .inline .panel { padding-top: var(--s-4); }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .panel[data-open="false"] {
+    display: none;
+  }
+
+  .overlay .panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 40;
+    background: var(--surface);
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule-strong);
+    box-shadow: var(--shadow-float);
+    padding: var(--s-3) var(--gutter) var(--s-5);
+  }
+
+  .inline .panel {
+    padding-top: var(--s-4);
+  }
 }

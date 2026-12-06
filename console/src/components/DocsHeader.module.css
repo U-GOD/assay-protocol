@@ -1,13 +1,86 @@
-.header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: var(--s-5); min-height: var(--header-h); padding: 0 var(--s-6); background: var(--bg); border-bottom: 1px solid var(--rule); }
-.brand { display: flex; align-items: center; gap: var(--s-5); }
-.section { color: var(--slate); font-size: 15px; border-left: 1px solid var(--rule); padding-left: var(--s-5); }
-.searchSlot { margin-left: auto; flex: 0 1 340px; min-width: 0; }
-.end { display: flex; align-items: center; gap: var(--s-5); font-size: var(--text-small); }
-.app { color: var(--ink-2); }
-@media (max-width: 959px) { .end .app { display: none; } }
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  min-height: var(--header-h);
+  padding: 0 var(--s-6);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.section {
+  color: var(--slate);
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-left: 1px solid var(--rule-strong);
+  padding-left: var(--s-4);
+}
+
+.searchSlot {
+  margin-left: auto;
+  flex: 0 1 360px;
+  min-width: 0;
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  font-size: var(--text-small);
+}
+
+.app {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.app:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+
+@media (max-width: 959px) {
+  .end .app {
+    display: none;
+  }
+}
+
 @media (max-width: 639px) {
-  .header { position: static; flex-wrap: wrap; padding: var(--s-2) var(--s-4); gap: var(--s-2) var(--s-3); }
-  .section { display: none; }
-  .end { margin-left: auto; }
-  .searchSlot { order: 3; flex: 1 1 100%; margin-left: 0; }
+  .header {
+    position: static;
+  }
+
+  .bar {
+    flex-wrap: wrap;
+    padding: var(--s-2) var(--s-4);
+    gap: var(--s-2) var(--s-3);
+  }
+
+  .section {
+    display: none;
+  }
+
+  .end {
+    margin-left: auto;
+  }
+
+  .searchSlot {
+    order: 3;
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
 }

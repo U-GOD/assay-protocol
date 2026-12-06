@@ -37,6 +37,9 @@ export function OutcomePanel({ outcome, predicted, baselineAvailable, pool, zero
 
   return (
     <div className={`${styles.outcome} ${styles[w.tone]}`}>
+      <div className={styles.outcomeHead}>
+        <span className={styles.outcomeKicker}>{predicted ? "Simulation" : "Execution result"}</span>
+      </div>
       <H className={styles.outcomeTitle}>{w.title}</H>
       <p className={styles.outcomeText}>{w.text}</p>
       {fixture ? <p className={styles.fixtureNote}>Fixture result, prepared in advance. Not measured on a chain.</p> : null}
@@ -58,23 +61,25 @@ export function OutcomePanel({ outcome, predicted, baselineAvailable, pool, zero
 
       {showMeasurement ? (
         <>
-          <Readout
-            caption={fixture ? (predicted ? "Predicted measurement, prepared fixture values" : "Measurement, prepared fixture values") : predicted ? "Predicted measurement" : "Measurement from the receipt"}
-            rows={[
-              { quantity: "Baseline", source: "CurveMeter: the pool's own curve at the hallmark's maximum fee", value: formatToken(m.baseline, unit) },
-              {
-                quantity: "Bound",
-                source: `D-003: ${m.maxExtraBps} bp ${mode === "exact-input" ? "below" : "above"} the baseline, hallmark v${m.hallmarkVersion}`,
-                value: formatToken(m.bound, unit),
-              },
-              { quantity: `${measuredWord} ${sideWord}`, source: fixture ? "Fixture result" : predicted ? "Simulation" : "Transaction receipt", value: formatToken(m.actual, unit) },
-              {
-                quantity: "Margin to the bound",
-                source: "Reported with the outcome",
-                value: m.marginBps < 0 ? `${-m.marginBps} bp past the bound` : `${m.marginBps} bp inside`,
-              },
-            ]}
-          />
+          <div className={styles.readoutWrap}>
+            <Readout
+              caption={fixture ? (predicted ? "Predicted measurement, prepared fixture values" : "Measurement, prepared fixture values") : predicted ? "Predicted measurement" : "Measurement from the receipt"}
+              rows={[
+                { quantity: "Baseline", source: "CurveMeter: the pool's own curve at the hallmark's maximum fee", value: formatToken(m.baseline, unit) },
+                {
+                  quantity: "Bound",
+                  source: `D-003: ${m.maxExtraBps} bp ${mode === "exact-input" ? "below" : "above"} the baseline, hallmark v${m.hallmarkVersion}`,
+                  value: formatToken(m.bound, unit),
+                },
+                { quantity: `${measuredWord} ${sideWord}`, source: fixture ? "Fixture result" : predicted ? "Simulation" : "Transaction receipt", value: formatToken(m.actual, unit) },
+                {
+                  quantity: "Margin to the bound",
+                  source: "Reported with the outcome",
+                  value: m.marginBps < 0 ? `${-m.marginBps} bp past the bound` : `${m.marginBps} bp inside`,
+                },
+              ]}
+            />
+          </div>
           <Scale m={m} unit={unit.decimals} symbol={unit.symbol} label={measuredWord} exactInput={mode === "exact-input"} ok={m.marginBps >= 0} />
         </>
       ) : m !== undefined ? (

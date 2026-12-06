@@ -44,7 +44,7 @@ export function Swap() {
   if (state.status === "none") {
     return (
       <>
-        <PageHead title="Guarded swap">{intro}</PageHead>
+        <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
         <Unavailable />
       </>
     );
@@ -53,7 +53,7 @@ export function Swap() {
   if (failed) {
     return (
       <>
-        <PageHead title="Guarded swap">{intro}</PageHead>
+        <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
         <ReadError error={failed.error} retry={() => void failed.refetch()} />
       </>
     );
@@ -61,7 +61,7 @@ export function Swap() {
   if (!network.data || !hooks.data || !pools.data) {
     return (
       <>
-        <PageHead title="Guarded swap">{intro}</PageHead>
+        <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
         <Loading label="Reading the deployment, hooks and pools." rows={5} />
       </>
     );
@@ -72,7 +72,7 @@ export function Swap() {
   if (!rpcUrl) {
     return (
       <>
-        <PageHead title="Guarded swap">{intro}</PageHead>
+        <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
         <Empty title="Swaps are not available on this network">
           {`No RPC endpoint is configured for ${n.name} (chain ${n.chainId}) in this build.`}
         </Empty>
@@ -83,7 +83,7 @@ export function Swap() {
   if (usable.length === 0) {
     return (
       <>
-        <PageHead title="Guarded swap">{intro}</PageHead>
+        <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
         <Empty title="No pool can be guarded on this network">
           A guarded swap needs a pool of two ERC-20 tokens whose hook is registered, active and bonded, with a fee within
           its hallmark. <Link href="/app/hooks">See the hooks</Link>
@@ -95,10 +95,11 @@ export function Swap() {
   return (
     <>
       {Bridge ? <Bridge chainId={n.chainId} name={n.name} rpcUrl={rpcUrl} onChange={setWallet} /> : null}
-      <PageHead title="Guarded swap">{intro}</PageHead>
+      <PageHead title="Guarded swap" label="Guarded execution">{intro}</PageHead>
       <div className={styles.layout}>
         <SwapForm network={n} hooks={hooks.data} pools={pools.data} wallet={wallet ?? idleWallet(load, loading || (Bridge !== null && !wallet))} walletLoadFailed={loadFailed} />
         <aside className={styles.scope} aria-labelledby="scope">
+          <p className={styles.scopeKicker}>Execution scope</p>
           <h2 id="scope">What is checked</h2>
           <ul>
             <li>Single-hop swaps through AssayRouter, between two ERC-20 tokens.</li>

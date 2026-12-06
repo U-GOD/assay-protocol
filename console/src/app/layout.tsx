@@ -1,28 +1,28 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Schibsted_Grotesk } from "next/font/google";
+import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { ThemeScript } from "@/components/ThemeScript";
 import "@/design/global.css";
 
 // Fonts are downloaded at build time and served from this application (no request to Google at runtime).
 // All three families are licensed under the SIL Open Font License 1.1. next/font generates
 // metric-adjusted fallback faces, so text does not shift when the web fonts arrive.
-const display = Schibsted_Grotesk({
+const display = Bricolage_Grotesque({
   subsets: ["latin"],
   weight: ["600", "700"],
   display: "swap",
-  variable: "--font-schibsted",
+  variable: "--font-bricolage",
 });
-const body = IBM_Plex_Sans({
+const body = Instrument_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   display: "swap",
-  variable: "--font-plex-sans",
+  variable: "--font-instrument",
 });
-const mono = IBM_Plex_Mono({
+const mono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
   display: "swap",
-  variable: "--font-plex-mono",
+  variable: "--font-jetbrains",
 });
 
 export const metadata: Metadata = {
@@ -32,8 +32,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f4ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#111416" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f8fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0f14" },
   ],
 };
 

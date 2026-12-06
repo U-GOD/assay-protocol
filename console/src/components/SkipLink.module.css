@@ -1,3 +1,22 @@
-.skip { position: absolute; left: var(--s-4); top: -100px; z-index: 100; padding: var(--s-2) var(--s-4); background: var(--accent); color: var(--accent-ink); border-radius: var(--radius); font-weight: 500; text-decoration: none; }
+.skip {
+  position: absolute;
+  left: var(--s-4);
+  top: -120px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--radius);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 /* When focused it joins the page flow above the header, so it never covers another control (WCAG 2.5.8). */
-.skip:focus { position: relative; top: 0; left: 0; display: inline-block; margin: var(--s-2) var(--s-4); color: var(--accent-ink); }
+.skip:focus {
+  position: relative;
+  top: 0;
+  left: 0;
+  display: inline-block;
+  margin: var(--s-2) var(--s-4);
+  color: var(--accent-ink);
+}
